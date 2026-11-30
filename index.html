@@ -460,6 +460,9 @@ body.has-photo.hero-tall .hero{min-height:clamp(420px,62vw,640px)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
 .seg button{border:0;background:var(--card);padding:7px 14px;font-weight:800;cursor:pointer;color:var(--ink)}
 .seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.kidseg{width:max-content;max-width:100%}
+.kidseg button{display:inline-flex;align-items:center;gap:6px;font-size:.95rem}
+.kidseg img{width:20px;height:20px;border-radius:50%;object-fit:cover}
 .pcell .pstar{left:6px}.pcell .pdel{right:6px;font-size:.85rem;color:#a23b1c}
 
 /* ============================== POINTS STORE */
@@ -692,6 +695,7 @@ footer{padding:24px 0 40px;color:var(--muted);font-size:.84rem;text-align:center
         <button class="btn ghost sm" id="chPrev" aria-label="Previous week">← Prev</button>
         <button class="btn ghost sm" id="chToday">This week</button>
         <button class="btn ghost sm" id="chNext" aria-label="Next week">Next →</button>
+        <button class="btn ghost sm" data-act="late-chore" style="display:none">🕓 Log a past chore</button>
         <button class="btn sm" data-act="add-chore">➕ Add a chore</button>
       </div>
     </div>
@@ -1875,6 +1879,7 @@ async function renderChores() {
       ${best > 0 && tot[k.name].pts === best ? `<span class="lead" title="Most points ${isNow ? "this week" : "that week"}">🏆</span>` : ""}</div>`).join("")}</div>`;
   const admin = isChoreAdmin(), today = ymd(new Date());
   document.querySelectorAll('#page-chores [data-act="add-chore"]').forEach(b => b.style.display = admin ? "" : "none");
+  document.querySelectorAll('#page-chores [data-act="late-chore"]').forEach(b => b.style.display = lateKids().length ? "" : "none");
   const prio = c => c.priority ? `<span class="tag" style="--c:#e8590c">📌 Priority</span>` : "";
   const streakTags = c => !c.daily ? "" : kids.map(k => {
     const n = streakDays(data.log, c.name, k.name, today) || streakDays(data.log, c.name, k.name, ymd(addDays(new Date(), -1)));
@@ -1937,6 +1942,86 @@ async function choreAction(btn, kid, status) {
     const m = $("#chMsg"); if (m) m.textContent = "⚠️ " + (e.kind === "access" ? "This account can't edit the family sheet." : e.message);
   }
 }
+/* ---------- Log a past chore: add a chore someone finished earlier but forgot to mark (back to Monday of last week).
+   Each boy can add his own; Mom and Dad can add for either boy. ---------- */
+const lateKids = () => kidList().filter(k => isMe(k.name) || isChoreAdmin());
+const lateRange = () => ({ min: ymd(addDays(mondayOf(new Date()), -7)), max: ymd(new Date()) });
+async function logPastChore(choreName, kid, day) {
+  if (!(isMe(kid) || isChoreAdmin())) throw new Error(`Only ${kid} (or Mom or Dad) can add chores for ${kid}.`);
+  const { min, max } = lateRange(); if (day < min || day > max) throw new Error("Pick a day from last week or this week.");
+  const { chores, log } = await loadChoreData();   // re-read so we don't double up
+  const chore = chores.find(c => c.name.toLowerCase() === choreName.toLowerCase()); if (!chore) throw new Error("That chore isn't on the list anymore.");
+  const d = parseYMD(day), week = ymd(mondayOf(d)), same = l => l.name.toLowerCase() === chore.name.toLowerCase() && l.status === "done";
+  if (chore.daily) {
+    const e = log.find(l => same(l) && l.day === day);
+    if (e) throw new Error(`${e.kid} already has "${chore.name}" on ${fmt(d, { weekday: "long" })}.`);
+  } else if (!chore.asNeeded) {
+    const e = log.find(l => same(l) && l.week === week);
+    if (e) throw new Error(`"${chore.name}" is weekly and ${e.kid} already did it that week.`);
+  }
+  let pts = chore.points, bonus = 0;
+  if (chore.daily) {   // same 5-days-in-a-row streak bonus as marking it on the day
+    const before = streakDays(log, chore.name, kid, ymd(addDays(d, -1)));
+    if ((before + 1) % STREAK_DAYS === 0) {
+      let sum = chore.points;
+      for (let i = 1; i < STREAK_DAYS; i++) {
+        const e = log.find(l => same(l) && l.kid === kid && l.day === ymd(addDays(d, -i)));
+        sum += e ? e.points - e.bonus : 0;
+      }
+      bonus = Math.ceil(sum * STREAK_BONUS); pts += bonus;
+    }
+  }
+  const open = log.find(l => l.name.toLowerCase() === chore.name.toLowerCase() && l.status && l.status !== "done" && l.kid === kid &&
+    (chore.daily ? l.day === day : chore.asNeeded ? true : l.week === week));   // he'd claimed it and never tapped Done → finish that one
+  const row = [week, chore.name, kid, "done", pts, `${nowStamp()} (added later by ${myName() || "family"})`, day, bonus || ""];
+  const t = CONFIG.choresSheet;
+  if (open) await choresApi("/values/" + encodeURIComponent(tabRange(t.choreLogTab, `A${open.row}:H${open.row}`)) + "?valueInputOption=RAW", { method: "PUT", body: JSON.stringify({ values: [row] }) });
+  else await choresApi("/values/" + encodeURIComponent(tabRange(t.choreLogTab, "A:H")) + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { method: "POST", body: JSON.stringify({ values: [row] }) });
+  return { pts, bonus };
+}
+async function openLateChore(presetDay) {
+  if (MODE === "claude" || !tokenValid()) return addEventNotice("Log a past chore", "Sign in on the family site first.", `<button class="btn sm" data-act="signin">🔐 Sign in with Google</button>`);
+  const kids = lateKids();
+  if (!kids.length) return addEventNotice("Log a past chore", "Sign in as Graham, Holden, Mom or Dad to add chores.", "");
+  let data; try { data = await loadChoreData(); } catch (e) { return addEventNotice("Log a past chore", esc(e.message), ""); }
+  const { min, max } = lateRange(), day0 = presetDay && presetDay >= min && presetDay <= max ? presetDay : ymd(addDays(new Date(), -1)) < min ? max : ymd(addDays(new Date(), -1));
+  const groups = [["daily", "📅 Daily"], ["weekly", "🔁 Weekly"], ["asneeded", "🔄 As needed"]];
+  const m = modalBegin(); m.style.setProperty("--c", "var(--accent)");
+  m.innerHTML = `<button class="close" aria-label="Close" data-act="close">×</button><h3 id="mTitle">🕓 Log a past chore</h3>
+    <p class="small muted" style="margin:0 0 12px">Forgot to tap Done? Add it here for the day it was really done, any day from last Monday to today.</p>
+    <form class="addev">
+      ${kids.length > 1 ? `<label>Who did it<span class="seg kidseg">${kids.map((k, i) => `<button type="button" data-kid="${esc(k.name)}" aria-pressed="${i === 0}">${avatarInner(k.name)} ${esc(k.name)}</button>`).join("")}</span></label>`
+        : `<p style="margin:0"><b>${esc(kids[0].name)}</b></p>`}
+      <label>Chore<select name="chore" class="tdsel" required><option value="">Choose a chore…</option>
+        ${groups.map(([f, lbl]) => { const list = data.chores.filter(c => c.freq === f); return list.length ? `<optgroup label="${lbl}">${list.map(c => `<option value="${esc(c.name)}">${esc(c.name)} · ${c.points} pts</option>`).join("")}</optgroup>` : ""; }).join("")}</select></label>
+      <label>Day it was done<input type="date" name="day" min="${min}" max="${max}" value="${day0}" required></label>
+      <p class="err small" role="alert" style="min-height:1.2em;margin:0"></p>
+      <div class="row"><button class="btn" type="submit">✅ Add it</button><button class="btn ghost" type="button" data-finish>Done</button></div>
+    </form>`;
+  $("#modalBg").classList.add("open");
+  const f = m.querySelector("form"), err = f.querySelector(".err"), add = f.querySelector("button[type=submit]");
+  let who = kids[0].name;
+  m.querySelectorAll(".kidseg [data-kid]").forEach(b => b.onclick = () => { who = b.dataset.kid; m.querySelectorAll(".kidseg [data-kid]").forEach(x => x.setAttribute("aria-pressed", x === b)); });
+  m.querySelector("[data-finish]").onclick = () => closeModal();
+  f.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const chore = f.elements.chore.value, day = f.elements.day.value;
+    if (!chore) { err.textContent = "Choose a chore."; return; }
+    if (!day) { err.textContent = "Pick the day it was done."; return; }
+    add.disabled = true; err.style.color = ""; err.textContent = "Adding…";
+    try {
+      const r = await logPastChore(chore, who, day);
+      err.style.color = "#2e7d32";
+      err.textContent = `✓ Added "${chore}" for ${who} on ${fmt(parseYMD(day), { weekday: "long", month: "short", day: "numeric" })}: +${r.pts} pts${r.bonus ? ` (incl. 🔥 +${r.bonus} streak bonus)` : ""}. Add another or tap Done.`;
+      f.elements.chore.value = "";
+      renderChores().catch(() => {});   // update the page behind as we go
+    } catch (e) {
+      if (e.auth) { closeModal(); return setStatus("needs-signin", "Your Google sign-in expired. Sign in again."); }
+      err.style.color = "#a23b1c"; err.textContent = "⚠️ " + (e.kind === "access" ? "This account can't edit the chore sheet." : e.message);
+    } finally { add.disabled = false; }
+  });
+}
+
 function openChoreEditor(name) {
   if (MODE === "claude" || !tokenValid()) return addEventNotice("⭐ Chores", "Sign in on the family site to change chores.", `<button class="btn sm" data-act="signin">🔐 Sign in with Google</button>`);
   if (!isChoreAdmin()) return addEventNotice("⭐ Chores", "Ask Mom or Dad to add or change chores.", "");
@@ -3099,6 +3184,7 @@ document.addEventListener("click", ev => {
   if (t.dataset.act === "bz") { store.set("boardZoom", Math.min(BZ_STEPS.length - 1, Math.max(0, store.get("boardZoom", 2) + Number(t.dataset.d)))); return applyBoardZoom(); }
   if (t.dataset.act === "add-event") return openAddEvent();
   if (t.dataset.act === "add-chore") return openChoreEditor(null);
+  if (t.dataset.act === "late-chore") return openLateChore(choreWeek ? ymd(addDays(choreWeek, 6)) : "");
   if (t.dataset.act === "chore-edit") return openChoreEditor(t.closest("[data-chore]").dataset.chore);
   if (t.dataset.act === "pick-avatar") return openAvatarPicker(t.dataset.kid);
   if (t.dataset.act === "share") return openShare();
