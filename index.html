@@ -304,6 +304,23 @@ details.sub > summary{cursor:pointer;padding:14px 16px;font-weight:800;font-size
   background:color-mix(in srgb,var(--accent3,var(--accent2)) 22%,var(--card));color:color-mix(in srgb,var(--accent3,var(--accent2)) 55%,#000)}
 .chore .ptsbadge small{display:block;font-family:var(--font-body);font-size:.66rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
 .chore .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.doneboxes{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start}
+.donebox{border-radius:14px;background:color-mix(in srgb,var(--c) 7%,var(--card));border:1.5px dashed color-mix(in srgb,var(--c) 45%,transparent)}
+.donebox summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:8px 12px}
+.donebox summary::-webkit-details-marker{display:none}
+.donebox .avatar{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-size:1.15rem;overflow:hidden;background:var(--card);flex:none}
+.donebox .avatar img{width:100%;height:100%;object-fit:cover}
+.donebox .dbname{flex:1;min-width:0}.donebox .dbname b{display:block;font-size:.95rem}.donebox .dbname small{color:var(--muted);font-weight:700}
+.donebox .dbchev{color:color-mix(in srgb,var(--c) 80%,#000);transition:transform .2s}
+.donebox[open] .dbchev{transform:rotate(90deg)}
+.donelist{list-style:none;margin:0;padding:0 8px 8px}
+.donelist li{display:flex;align-items:center;gap:8px;padding:5px 6px;font-size:.86rem;border-top:1px solid color-mix(in srgb,var(--c) 15%,transparent)}
+.donelist .dlchk{color:color-mix(in srgb,var(--c) 80%,#000);font-weight:800}
+.donelist .dln{flex:1;min-width:0;overflow-wrap:anywhere;color:var(--muted)}
+.donelist .dld{font-size:.74rem;font-weight:700;color:var(--muted)}
+.donelist .dlb{font-size:.74rem;font-weight:800;color:#b45309}
+.donelist .dlp{font-weight:800;min-width:24px;text-align:right}
+.donelist .dlundo{border:1px solid var(--line);background:var(--card);border-radius:8px;width:28px;height:24px;cursor:pointer;color:var(--muted);padding:0;font-size:.8rem}
 .chore.done{opacity:.85;background:color-mix(in srgb,var(--c) 8%,var(--card))}
 .chore.done .info b{text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--c) 70%,transparent)}
 .kidbtn{border:2px solid var(--c);background:color-mix(in srgb,var(--c) 14%,var(--card));color:var(--ink);font-weight:800;border-radius:999px;padding:7px 12px;cursor:pointer;font-size:.86rem}
@@ -457,13 +474,24 @@ a.runtot:hover{background:color-mix(in srgb,var(--c) 20%,var(--card))}
 .reward .rbuy{display:flex;flex-direction:column;gap:6px;width:100%;margin-top:auto}
 .reward .rbuy .btn{justify-content:center;width:100%}
 .reward .rbuy .btn:disabled{opacity:.6;cursor:default;font-size:.8rem}
-.orders{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.orders li{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.orders .avatar{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:1.3rem;overflow:hidden;flex:none;background:color-mix(in srgb,var(--accent) 12%,var(--card))}
-.orders .avatar img{width:100%;height:100%;object-fit:cover}
-.orders .oinfo{flex:1;min-width:140px}
-.orders .oinfo b{display:block}
+.reward{position:relative}
+.reward .redit{position:absolute;top:8px;right:8px;border:1px solid var(--line);background:var(--card);border-radius:999px;width:32px;height:32px;cursor:pointer;font-size:.85rem}
+.emopick{display:flex;flex-wrap:wrap;gap:4px}
+.emopick button{border:1px solid var(--line);background:var(--card);border-radius:10px;width:38px;height:38px;font-size:1.2rem;cursor:pointer}
+.orders{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.orders li{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--card)}
+.orders li.pend{background:color-mix(in srgb,var(--accent) 6%,var(--card));border-color:color-mix(in srgb,var(--accent) 30%,var(--line))}
+.orders .oem{font-size:2rem;line-height:1;flex:none}
+.orders .oinfo{flex:1;min-width:150px;display:flex;flex-direction:column;gap:2px}
+.orders .oinfo b{font-size:1rem}
 .orders .oinfo small{color:var(--muted)}
+.orders .obal b{color:var(--ink)}
+.orders .okid{display:flex;align-items:center;gap:6px;font-weight:700;font-size:.88rem}
+.orders .avatar{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-size:.9rem;overflow:hidden;flex:none;background:color-mix(in srgb,var(--accent) 12%,var(--card))}
+.orders .avatar img{width:100%;height:100%;object-fit:cover}
+.orders .ocost{font-family:var(--font-head);font-weight:700;font-size:1.4rem;color:var(--accent);text-align:center;line-height:1}
+.orders .ocost small{display:block;font-family:var(--font-body);font-size:.66rem;font-weight:800;color:var(--muted)}
+.orders .oacts{flex-basis:100%;justify-content:flex-end}
 
 /* ============================== TO DO */
 .tdtabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
@@ -1568,13 +1596,13 @@ $("#dinNext").onclick = () => { dinWeek = addDays(dinWeek || mondayOf(new Date()
 $("#dinToday").onclick = () => { dinWeek = mondayOf(new Date()); renderMeals(); };
 
 /* ---------- Chores (stored in the Heilman Chores Google Sheet) ----------
-   Tab "Chores":    A Chore · B Points · C How often (Weekly / One-time) · D Active (blank or Yes = shown; No = retired)
-   Tab "Chores" column C (How often): Daily / Weekly / One-time · column E Priority (Yes = show at the top)
+   Tab "Chores":    A Chore · B Points · C How often (Daily / Weekly / As needed) · D Active (blank or Yes = shown; No = retired)
+   Tab "Chores" column E Priority (Yes = show at the top)
    Tab "Chore Log": A Week (Monday) · B Chore · C Kid · D Status (claimed / done) · E Points (incl. bonus) · F Updated · G Day · H Streak bonus
    Streak bonus: when a kid does the same daily chore 5 days in a row, the 5th day earns an extra 50% of those 5 days' points.
    Tab "Point Adjustments": A Date · B Kid · C Points (+ bonus / − spent) · D Note   (entered by parents in the sheet)
    Tab "Points": formulas that total everything up: each kid's running total and points by week.
-   Daily chores can be done once per day, weekly chores once per week; one-time chores disappear once done. */
+   Daily chores can be done once per day, weekly chores once per week; as-needed chores can be done any time, as often as needed. */
 const choresApi = (path, opts = {}) => sheetsApi(path, opts, CONFIG.choresSheet.id);
 /* ---------- Avatars: each kid picks an emoji or uploads a picture (saved in the Avatars tab) ---------- */
 const AVATAR_CHOICES = ["🦉","🦊","🐻","🐼","🐯","🦁","🐸","🐵","🐶","🐱","🐺","🦈","🐙","🦖","🐉","🦄","🐧","🦅",
@@ -1671,10 +1699,10 @@ const STARTER_CHORES = [
   ["Take out the trash & recycling", 5, "Weekly"], ["Empty the dishwasher", 3, "Weekly"], ["Feed the pets (evening)", 2, "Daily"],
   ["Vacuum the living room", 5, "Weekly"], ["Clean your bathroom sink & mirror", 4, "Weekly"], ["Fold & put away laundry", 4, "Weekly"],
   ["Set & clear the dinner table", 2, "Weekly"], ["Wipe down kitchen counters", 2, "Weekly"],
-  ["Help put up holiday decorations", 15, "One-time"], ["Rake the leaves", 10, "One-time"], ["Wash the car", 10, "One-time"]
+  ["Help put up holiday decorations", 15, "As needed"], ["Rake the leaves", 10, "As needed"], ["Wash the car", 10, "As needed"]
 ];
 const STREAK_DAYS = 5, STREAK_BONUS = 0.5;
-const FREQ_ORDER = { daily: 0, weekly: 1, once: 2 };
+const FREQ_ORDER = { daily: 0, weekly: 1, asneeded: 2 };
 const choreSort = (a, b) => (b.priority - a.priority) || (FREQ_ORDER[a.freq] - FREQ_ORDER[b.freq]) || (a.row - b.row);
 const KID_COLORS = ["#1f74c4", "#2f8a52", "#7a63d1", "#e0584c"];
 const kidList = () => Object.values(CONFIG.kids).map((k, i) => ({ ...k, color: KID_COLORS[i % KID_COLORS.length] }));
@@ -1689,7 +1717,7 @@ async function ensureChoreTabs() {
   if (add.length) {
     await choresApi(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: add.map(title => ({ addSheet: { properties: { title } } })) }) });
     const data = [];
-    if (add.includes(t.choresTab)) data.push({ range: tabRange(t.choresTab, "A1:E"), values: [["Chore", "Points", "How often (Daily / Weekly / One-time)", "Active (No = hide)", "Priority (Yes = top)"], ...STARTER_CHORES.map(c => [...c, "Yes", ""])] });
+    if (add.includes(t.choresTab)) data.push({ range: tabRange(t.choresTab, "A1:E"), values: [["Chore", "Points", "How often (Daily / Weekly / As needed)", "Active (No = hide)", "Priority (Yes = top)"], ...STARTER_CHORES.map(c => [...c, "Yes", ""])] });
     if (add.includes(t.choreLogTab)) data.push({ range: tabRange(t.choreLogTab, "A1:H1"), values: [["Week (Monday)", "Chore", "Kid", "Status", "Points", "Updated", "Day", "Streak bonus"]] });
     if (add.includes(t.avatarTab)) data.push({ range: tabRange(t.avatarTab, "A1:C1"), values: [["Kid", "Emoji", "Picture (set from the website)"]] });
     if (add.includes(t.adjustTab)) data.push({ range: tabRange(t.adjustTab, "A1:D1"), values: [["Date", "Kid", "Points (+ bonus / - spent)", "Note"]] });
@@ -1726,8 +1754,8 @@ async function loadChoreData() {
   const chores = [], retired = [];
   (cv || []).forEach((r, i) => {
     const name = String(r[0] || "").trim(); if (!name) return;
-    const f = String(r[2] || ""), freq = /day|daily/i.test(f) ? "daily" : /one|once|single/i.test(f) ? "once" : "weekly";
-    const c = { name, points: Math.max(0, Math.round(Number(r[1]) || 0)), freq, once: freq === "once", daily: freq === "daily",
+    const f = String(r[2] || ""), freq = /day|daily/i.test(f) ? "daily" : /need|one|once|single/i.test(f) ? "asneeded" : "weekly";
+    const c = { name, points: Math.max(0, Math.round(Number(r[1]) || 0)), freq, asNeeded: freq === "asneeded", daily: freq === "daily",
                 active: !/^(no|n|false)$/i.test(String(r[3] || "").trim()), priority: /^(yes|y|true|1|x)$/i.test(String(r[4] || "").trim()), row: i + 2 };
     (c.active ? chores : retired).push(c);
   });
@@ -1763,20 +1791,21 @@ function streakDays(log, choreName, kid, endDay) {
   while (days.has(ymd(d))) { n++; d = addDays(d, -1); }
   return n;
 }
-// The log row that a chore's state lives in: today's (daily), this week's (weekly), or any week once done (one-time).
+// The log row that a chore's state lives in: today's (daily), this week's (weekly), or, for as-needed chores,
+// the one someone is working on right now (once it's done, it's up for grabs again).
 function choreEntry(log, chore, week, day) {
   const same = l => l.name.toLowerCase() === chore.name.toLowerCase();
   if (chore.daily) return log.find(l => same(l) && l.day === day);
-  return chore.once ? (log.find(l => same(l) && l.status === "done") || log.find(l => same(l) && l.week === week)) : log.find(l => same(l) && l.week === week);
+  if (chore.asNeeded) return log.find(l => same(l) && l.status && l.status !== "done");
+  return log.find(l => same(l) && l.week === week);
 }
 const isChoreAdmin = () => !!(state.profile && (CONFIG.choreAdmins || []).some(a => a.toLowerCase() === String(state.profile.email || "").toLowerCase()));
 async function setChore(choreName, kid, status) {
   const t = CONFIG.choresSheet, week = ymd(mondayOf(new Date())), day = ymd(new Date());
   const { chores, log } = await loadChoreData();           // re-read so two people tapping at once don't clash
-  const chore = chores.find(c => c.name.toLowerCase() === choreName.toLowerCase()) || { name: choreName, points: 0, once: false };
+  const chore = chores.find(c => c.name.toLowerCase() === choreName.toLowerCase()) || { name: choreName, points: 0 };
   const cur = choreEntry(log, chore, week, day);
   if (cur && cur.status && kid && cur.kid && cur.kid !== kid) throw new Error(`${cur.kid} already picked this one.`);
-  if (cur && cur.status === "done" && cur.week !== week) throw new Error("This one-time chore was already done.");
   const now = new Date().toLocaleString("en-US", { timeZone: CONFIG.timeZone });
   if (!status) {
     if (cur) await choresApi("/values:batchClear", { method: "POST", body: JSON.stringify({ ranges: [tabRange(t.choreLogTab, `A${cur.row}:H${cur.row}`)] }) });
@@ -1851,7 +1880,7 @@ async function renderChores() {
     const n = streakDays(data.log, c.name, k.name, today) || streakDays(data.log, c.name, k.name, ymd(addDays(new Date(), -1)));
     return n >= 2 ? `<span class="tag" style="--c:${k.color}" title="${n} days in a row. Day ${STREAK_DAYS} earns a +${STREAK_BONUS * 100}% bonus">🔥 ${esc(k.name)} ${n} day${n > 1 ? "s" : ""}</span>` : "";
   }).join("");
-  const tagsFor = c => prio(c) + (c.daily ? `<span class="tag" style="--c:#2f8a52">📅 Daily</span>` : `<span class="tag" style="--c:${c.once ? "#c2255c" : "#1f74c4"}">${c.once ? "⭐ One-time" : "🔁 Weekly"}</span>`) + streakTags(c);
+  const tagsFor = c => prio(c) + (c.daily ? `<span class="tag" style="--c:#2f8a52">📅 Daily</span>` : `<span class="tag" style="--c:${c.asNeeded ? "#c2255c" : "#1f74c4"}">${c.asNeeded ? "🔄 As needed" : "🔁 Weekly"}</span>`) + streakTags(c);
   const editBtn = admin ? `<button class="btn ghost sm" data-act="chore-edit" title="Change this chore">✏️</button>` : "";
   const badge = p => `<span class="ptsbadge">${p}<small>pts</small></span>`;
   const row = (c, cls, color, extra, acts, logRow) => `<div class="chore ${cls}" style="--c:${color}" data-chore="${esc(c.name)}"${logRow ? ` data-row="${logRow}"` : ""}>${badge(c.points)}
@@ -1862,7 +1891,7 @@ async function renderChores() {
     data.chores.forEach(c => {
       const e = choreEntry(data.log, c, wk, today);
       if (!e || !e.status) open.push(c);
-      else if (e.status !== "done") doing.push([c, e]);   // done chores (and one-time chores finished earlier) drop off the list
+      else if (e.status !== "done") doing.push([c, e]);   // done daily/weekly chores drop off until they reset; as-needed ones come right back
     });
     const findChore = n => data.chores.find(x => x.name.toLowerCase() === n.toLowerCase()) || data.retired.find(x => x.name.toLowerCase() === n.toLowerCase()) || { name: n, freq: "weekly" };
     const done = data.log.filter(l => l.week === wk && l.status === "done").sort((a, b) => (b.day || "").localeCompare(a.day || ""));
@@ -1873,26 +1902,34 @@ async function renderChores() {
       ${doing.length ? `<div class="chore-sec"><h3>⏳ In progress</h3><div class="chores">${doing.map(([c, e]) => row(c, "", kidColor(e.kid),
         `<span class="tag" style="--c:${kidColor(e.kid)}">${esc(e.kid)} is on it</span>`,
         `<button class="btn sm" data-act="chore-done">✅ Done!</button><button class="btn ghost sm" data-act="chore-drop">Put it back</button>` + editBtn)).join("")}</div></div>` : ""}
-      <div class="chore-sec"><h3>✅ Done this week</h3><div class="chores">${done.map(l => row({ ...findChore(l.name), name: l.name, points: l.points }, "done", kidColor(l.kid),
-        `<span class="tag" style="--c:${kidColor(l.kid)}">✓ ${esc(l.kid)}</span>${dayTag(l)}${l.bonus ? `<span class="tag" style="--c:#f59f00">🔥 +${l.bonus} streak bonus</span>` : ""}`, `<button class="btn ghost sm" data-act="chore-undo">Undo</button>`, l.row)).join("")
-        || `<p class="empty">Nothing finished yet this week.</p>`}</div></div>
+      ${doneBoxes(kids, done, "Done this week", true, today)}
       ${admin && data.retired.length ? `<details class="chore-sec" style="margin-top:14px"><summary class="small muted" style="cursor:pointer;font-weight:800">🗄️ Retired chores (${data.retired.length})</summary>
         <div class="chores" style="margin-top:10px">${data.retired.map(c => row(c, "done", "#8a8a8a", `<span class="tag" style="--c:#8a8a8a">Retired</span>`, editBtn)).join("")}</div></details>` : ""}`;
   } else {
-    const done = data.log.filter(l => l.week === wk && l.status === "done");
-    body = `<div class="chore-sec"><h3>✅ Done that week</h3><div class="chores">${done.map(l => {
-        const c = data.chores.find(x => x.name.toLowerCase() === l.name.toLowerCase()) || data.retired.find(x => x.name.toLowerCase() === l.name.toLowerCase()) || { name: l.name, once: false };
-        return row({ ...c, points: l.points }, "done", kidColor(l.kid), `<span class="tag" style="--c:${kidColor(l.kid)}">✓ ${esc(l.kid)}</span>`, "");
-      }).join("") || `<p class="empty">No chores were finished that week.</p>`}</div></div>`;
+    const done = data.log.filter(l => l.week === wk && l.status === "done").sort((a, b) => (b.day || "").localeCompare(a.day || ""));
+    body = doneBoxes(kids, done, "Done that week", false, today);
   }
-  el.innerHTML = `<div class="card">${scores}${body}<p class="small muted" style="margin-top:18px">📅 Daily chores reset every day and 🔁 weekly chores every Monday. 🔥 Do the same daily chore ${STREAK_DAYS} days in a row for a +${STREAK_BONUS * 100}% bonus.
+  el.innerHTML = `<div class="card">${scores}${body}<p class="small muted" style="margin-top:18px">📅 Daily chores reset every day, 🔁 weekly chores every Monday, and 🔄 as-needed chores can be done again any time. 🔥 Do the same daily chore ${STREAK_DAYS} days in a row for a +${STREAK_BONUS * 100}% bonus.
     ${admin ? `Parents: tap ✏️ on a chore to change its name, points or how often, or to retire it. ` : ""}Running totals live in the
     <a href="https://docs.google.com/spreadsheets/d/${CONFIG.choresSheet.id}/edit" target="_blank" rel="noopener"><b>Heilman Chores</b> sheet ↗</a>
     (<b>Points</b> tab); to give bonus points, add a row to its <b>Point Adjustments</b> tab. Points spent in the 🛍️ Points Store are recorded there automatically.</p></div><p class="small" id="chMsg" role="status"></p>`;
 }
+// "Done" lists: one compact, collapsible list per boy (open/closed is remembered while you use the page).
+const doneOpen = new Set();
+function doneBoxes(kids, done, title, canUndo, today) {
+  return `<div class="chore-sec"><h3>✅ ${title}</h3><div class="doneboxes">${kids.map(k => {
+    const mine = done.filter(l => l.kid.toLowerCase() === k.name.toLowerCase()), pts = mine.reduce((s, l) => s + l.points, 0);
+    return `<details class="donebox" style="--c:${k.color}" data-kid="${esc(k.name)}" ${doneOpen.has(k.name) ? "open" : ""}>
+      <summary><span class="avatar">${avatarInner(k.name)}</span><span class="dbname"><b>${esc(k.name)}</b><small>${mine.length} chore${mine.length === 1 ? "" : "s"} · +${pts} pts</small></span><span class="dbchev">▸</span></summary>
+      ${mine.length ? `<ul class="donelist">${mine.map(l => `<li data-chore="${esc(l.name)}" data-row="${l.row}"><span class="dlchk">✓</span><span class="dln">${esc(l.name)}</span>
+        ${l.day ? `<span class="dld">${l.day === today ? "Today" : fmt(parseYMD(l.day), { weekday: "short" })}</span>` : ""}${l.bonus ? `<span class="dlb" title="Streak bonus">🔥+${l.bonus}</span>` : ""}
+        <span class="dlp">${l.points}</span>${canUndo ? `<button class="dlundo" data-act="chore-undo" title="Undo">↩</button>` : ""}</li>`).join("")}</ul>`
+        : `<p class="empty small" style="margin:6px 12px 10px">Nothing yet.</p>`}</details>`; }).join("")}</div></div>`;
+}
+document.addEventListener("toggle", ev => { const d = ev.target; if (d.classList && d.classList.contains("donebox")) d.open ? doneOpen.add(d.dataset.kid) : doneOpen.delete(d.dataset.kid); }, true);
 async function choreAction(btn, kid, status) {
   const card = btn.closest("[data-chore]"), name = card.dataset.chore, msg = $("#chMsg");
-  btn.closest(".chore").querySelectorAll("button").forEach(b => b.disabled = true);
+  (btn.closest(".chore") || card).querySelectorAll("button").forEach(b => b.disabled = true);
   try { if (status === "undo") await undoChoreRow(Number(card.dataset.row), name); else await setChore(name, kid, status); await renderChores(); }
   catch (e) {
     if (e.auth) return setStatus("needs-signin", "Your Google sign-in expired. Sign in again.");
@@ -1921,7 +1958,7 @@ function openChoreEditor(name) {
           <label>How often<select name="often" style="${sel}">
             <option value="Daily" ${v.freq === "daily" ? "selected" : ""}>📅 Daily (once a day)</option>
             <option value="Weekly" ${v.freq === "weekly" ? "selected" : ""}>🔁 Weekly (once a week)</option>
-            <option value="One-time" ${v.freq === "once" ? "selected" : ""}>⭐ One-time</option></select></label></div>
+            <option value="As needed" ${v.freq === "asneeded" ? "selected" : ""}>🔄 As needed (any time, as often as needed)</option></select></label></div>
         <label class="check"><input type="checkbox" name="priority" ${v.priority ? "checked" : ""}> 📌 Priority (show it at the top of the list)</label>
         ${c ? `<label class="check"><input type="checkbox" name="active" ${v.active ? "checked" : ""}> Show this chore on the site (untick to retire it)</label>` : ""}
         <p class="small muted" style="margin:0">Tip: for a chore that's only part of the day, put it in the name, e.g. “Feed the pets (evening)”.</p>
@@ -2850,7 +2887,7 @@ async function openPhotos() {
    POINTS STORE: Graham and Holden trade chore points for rewards.
    "Heilman Points Store" sheet: Rewards tab  = A Reward · B Points · C Emoji · D Active (No = hide)   (parents edit)
                                  Redemptions  = A ID · B Date · C Kid · D Reward · E Points · F Status (Requested / Given / Cancelled)
-                                                G Requested by · H Updated · I Given by
+                                                G Requested by · H Updated · I Given by · J Balance before · K Balance after
    Spending also adds a minus row to the Chores sheet's Point Adjustments tab (note ends "(#ID)"), so every
    points total, on the site and in the sheet, already counts it. Cancelling removes that row = points back.
    ===================================================================== */
@@ -2858,13 +2895,15 @@ const storeApi = (path, opts = {}) => sheetsApi(path, opts, CONFIG.pointsStore.s
 const storeTag = id => `(#${id})`;
 async function loadStore() {
   const s = CONFIG.pointsStore;
-  const q = "?ranges=" + encodeURIComponent(tabRange(s.rewardsTab, "A2:D")) + "&ranges=" + encodeURIComponent(tabRange(s.redeemTab, "A2:I")) + "&valueRenderOption=UNFORMATTED_VALUE";
+  const q = "?ranges=" + encodeURIComponent(tabRange(s.rewardsTab, "A2:D")) + "&ranges=" + encodeURIComponent(tabRange(s.redeemTab, "A2:K"));
   const [j, chores] = await Promise.all([storeApi("/values:batchGet" + q), loadChoreData()]);
   const [rv, dv] = (j.valueRanges || []).map(v => v.values || []);
-  const rewards = (rv || []).map(r => ({ name: String(r[0] || "").trim(), cost: Math.round(Number(r[1]) || 0), emoji: String(r[2] || "").trim() || "🎁",
-    active: !/^(no|n|false)$/i.test(String(r[3] || "").trim()) })).filter(r => r.name && r.cost > 0 && r.active).sort((a, b) => a.cost - b.cost);
+  const num = v => { const n = Number(String(v ?? "").replace(/[^\d.-]/g, "")); return isFinite(n) ? n : 0; };
+  const rewards = (rv || []).map((r, i) => ({ name: String(r[0] || "").trim(), cost: Math.round(num(r[1])), emoji: String(r[2] || "").trim() || "🎁",
+    active: !/^(no|n|false)$/i.test(String(r[3] || "").trim()), row: i + 2 })).filter(r => r.name && r.cost > 0 && r.active).sort((a, b) => a.cost - b.cost);
   const orders = (dv || []).map((r, i) => ({ id: String(r[0] || "").trim(), date: normDate(r[1]), kid: String(r[2] || "").trim(), reward: String(r[3] || "").trim(),
-    cost: Number(r[4]) || 0, status: String(r[5] || "").trim().toLowerCase(), by: String(r[6] || ""), givenBy: String(r[8] || ""), row: i + 2 })).filter(o => o.id && o.kid);
+    cost: num(r[4]), status: String(r[5] || "").trim().toLowerCase(), by: String(r[6] || ""), when: String(r[7] || ""), givenBy: String(r[8] || ""),
+    before: String(r[9] ?? "") === "" ? null : num(r[9]), after: String(r[10] ?? "") === "" ? null : num(r[10]), row: i + 2 })).filter(o => o.id && o.kid);
   return { rewards, orders, balance: runningTotals(chores.log, chores.adjust) };
 }
 const isMe = kidName => { const k = Object.values(CONFIG.kids).find(x => x.name === kidName), me = String((state.profile && state.profile.email) || "").toLowerCase();
@@ -2877,7 +2916,7 @@ async function redeem(kid, rewardName) {
   const have = balance[kid] || 0; if (have < r.cost) throw new Error(`${kid} has ${have} points. This needs ${r.cost}.`);
   const s = CONFIG.pointsStore, id = newId(), today = ymd(new Date());
   await storeApi("/values/" + encodeURIComponent(tabRange(s.redeemTab, "A:I")) + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
-    { method: "POST", body: JSON.stringify({ values: [[id, today, kid, r.name, r.cost, "Requested", myName(), nowStamp(), ""]] }) });
+    { method: "POST", body: JSON.stringify({ values: [[id, today, kid, r.name, r.cost, "Requested", myName(), nowStamp(), "", have, have - r.cost]] }) });
   await ensureChoreTabs();
   await choresApi("/values/" + encodeURIComponent(tabRange(CONFIG.choresSheet.adjustTab, "A:D")) + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
     { method: "POST", body: JSON.stringify({ values: [[today, kid, -r.cost, `🛍️ Points Store: ${r.name} ${storeTag(id)}`]] }) });
@@ -2894,8 +2933,8 @@ async function setOrderStatus(id, status) {
     if (i >= 0) await choresApi("/values:batchClear", { method: "POST", body: JSON.stringify({ ranges: [tabRange(t, `A${i + 2}:D${i + 2}`)] }) });
   }
   const s = CONFIG.pointsStore;
-  await storeApi("/values/" + encodeURIComponent(tabRange(s.redeemTab, `F${o.row}:I${o.row}`)) + "?valueInputOption=RAW",
-    { method: "PUT", body: JSON.stringify({ values: [[status, o.by, nowStamp(), status === "Given" ? myName() : ""]] }) });
+  await storeApi("/values/" + encodeURIComponent(tabRange(s.redeemTab, `F${o.row}`)) + "?valueInputOption=RAW", { method: "PUT", body: JSON.stringify({ values: [[status]] }) });
+  await storeApi("/values/" + encodeURIComponent(tabRange(s.redeemTab, `I${o.row}`)) + "?valueInputOption=RAW", { method: "PUT", body: JSON.stringify({ values: [[status === "Given" ? myName() : ""]] }) });
 }
 async function renderStore() {
   const el = $("#storeBody");
@@ -2915,13 +2954,20 @@ async function renderStore() {
   const buy = (r, k) => { const have = d.balance[k.name] || 0, ok = have >= r.cost;
     return `<button class="btn sm ${ok ? "" : "ghost"}" ${ok ? "" : "disabled"} data-act="store-buy" data-kid="${esc(k.name)}" data-reward="${esc(r.name)}" style="${ok ? `background:${k.color}` : ""}">
       ${ok ? (me ? "Get it!" : `For ${esc(k.name)}`) : `${esc(me ? "Need" : k.name + " needs")} ${r.cost - have} more`}</button>`; };
-  const shelf = `<div class="rewards">${d.rewards.map(r => `<div class="reward"><span class="rem">${esc(r.emoji)}</span><b>${esc(r.name)}</b>
+  const shelf = `${admin ? `<div class="row" style="margin:-4px 0 12px"><button class="btn sm" data-act="reward-edit" data-reward="">➕ Add a reward</button></div>` : ""}
+    <div class="rewards">${d.rewards.map(r => `<div class="reward">${admin ? `<button class="redit" data-act="reward-edit" data-reward="${esc(r.name)}" title="Change or remove this reward" aria-label="Edit ${esc(r.name)}">✏️</button>` : ""}<span class="rem">${esc(r.emoji)}</span><b>${esc(r.name)}</b>
       <span class="rcost">${r.cost} points</span><div class="rbuy">${shoppers.map(k => buy(r, k)).join("")}</div></div>`).join("") || `<p class="empty">No rewards in the store yet.</p>`}</div>
     ${shoppers.length ? "" : `<p class="small muted">Sign in as Graham or Holden (or a parent) to spend points.</p>`}`;
-  const orderRow = (o, acts) => `<li data-order="${esc(o.id)}"><span class="avatar">${avatarInner(o.kid)}</span><span class="oinfo"><b>${esc(o.reward)}</b>
-      <small>${esc(o.kid)} · ${o.cost} pts · ${o.date ? fmt(parseYMD(o.date), { month: "short", day: "numeric" }) : ""}${o.givenBy ? ` · given by ${esc(o.givenBy)}` : ""}</small></span>${acts}</li>`;
-  const pendHtml = pending.length ? `<ul class="orders">${pending.map(o => orderRow(o, `<span class="row">${admin ? `<button class="btn sm" data-act="store-give">✓ Given</button>` : ""}
-      ${canSpendFor(o.kid) ? `<button class="btn ghost sm" data-act="store-cancel" title="Cancel and get the points back">↩ Cancel</button>` : ""}</span>`)).join("")}</ul>`
+  const emojiFor = n => (d.rewards.find(r => r.name.toLowerCase() === n.toLowerCase()) || {}).emoji || "🎁";
+  const whenTxt = o => { const t = new Date(o.when); return isNaN(t) ? (o.date ? fmt(parseYMD(o.date), { weekday: "short", month: "short", day: "numeric" }) : "")
+    : fmt(t, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
+  const orderRow = (o, acts, pending) => `<li data-order="${esc(o.id)}" class="${pending ? "pend" : ""}"><span class="oem">${esc(emojiFor(o.reward))}</span>
+      <span class="oinfo"><b>${esc(o.reward)}</b><span class="okid"><span class="avatar">${avatarInner(o.kid)}</span>${esc(o.kid)}</span>
+      <small>${pending ? "Requested" : "Asked"} ${esc(whenTxt(o))}${o.givenBy ? ` · given by ${esc(o.givenBy)}` : ""}</small>
+      ${o.before != null ? `<small class="obal">Balance: <b>${o.before}</b> → <b>${o.after}</b> pts</small>` : ""}</span>
+      <span class="ocost">−${o.cost}<small>pts</small></span>${acts}</li>`;
+  const pendHtml = pending.length ? `<ul class="orders">${pending.map(o => orderRow(o, `<span class="row oacts">${admin ? `<button class="btn sm" data-act="store-give">✓ Given</button>` : ""}
+      ${canSpendFor(o.kid) ? `<button class="btn ghost sm" data-act="store-cancel" title="Cancel and get the points back">↩ Cancel</button>` : ""}</span>`, true)).join("")}</ul>`
     : `<p class="empty">Nothing waiting. Rewards show up here until a parent marks them given.</p>`;
   el.innerHTML = `<div class="store">${wallets}
     <div class="card" style="margin-top:18px"><h2>🛍️ Rewards</h2>${shelf}</div>
@@ -2931,7 +2977,7 @@ async function renderStore() {
     </div>
     <p class="small" id="storeMsg" role="status"></p>
     <p class="small muted">Points never reset: they add up from every chore, and go down only when spent here. Changed your mind? ↩ Cancel a reward before it's given to get the points back.
-      ${admin ? `Parents: change rewards or prices in the <a href="https://docs.google.com/spreadsheets/d/${CONFIG.pointsStore.sheetId}/edit" target="_blank" rel="noopener"><b>Heilman Points Store</b> sheet ↗</a> (Rewards tab).` : ""}</p></div>`;
+      ${admin ? `Parents: tap ✏️ on a reward to change its price or remove it, or ➕ to add one. Everything is saved in the <a href="https://docs.google.com/spreadsheets/d/${CONFIG.pointsStore.sheetId}/edit" target="_blank" rel="noopener"><b>Heilman Points Store</b> sheet ↗</a>.` : ""}</p></div>`;
 }
 function confirmRedeem(kid, rewardName) {
   const m = modalBegin(); m.style.setProperty("--c", "var(--accent)");
@@ -2956,6 +3002,57 @@ function confirmRedeem(kid, rewardName) {
         err.textContent = "⚠️ " + (e.kind === "access" ? "This account can't use the points store sheet." : e.message); yes.disabled = false; yes.textContent = "🎉 Yes, get it!"; }
     };
   }).catch(e => { if (seq === modalSeq) m.querySelector("p").textContent = "⚠️ " + e.message; });
+}
+const REWARD_EMOJI = ["🎁","🎬","🍿","🍽️","💵","🍔","🍕","🍦","🎮","📱","🛌","🚗","🎟️","🏊","🎳","🧁","🥤","⏰","📺","🛍️"];
+async function saveReward(oldName, r) {
+  if (!isChoreAdmin()) throw new Error("Only Mom or Dad can change the rewards.");
+  const s = CONFIG.pointsStore, j = await storeApi("/values/" + encodeURIComponent(tabRange(s.rewardsTab, "A2:A")));
+  const names = (j.values || []).map(x => String(x[0] || "").trim().toLowerCase());
+  const at = oldName ? names.indexOf(oldName.toLowerCase()) : -1;
+  if (r && names.some((n, i) => n === r.name.toLowerCase() && i !== at)) throw new Error("There's already a reward with that name.");
+  if (!r) {   // remove
+    if (at < 0) return;
+    return storeApi("/values:batchClear", { method: "POST", body: JSON.stringify({ ranges: [tabRange(s.rewardsTab, `A${at + 2}:D${at + 2}`)] }) });
+  }
+  const row = [r.name, r.cost, r.emoji || "🎁", "Yes"];
+  if (at >= 0) await storeApi("/values/" + encodeURIComponent(tabRange(s.rewardsTab, `A${at + 2}:D${at + 2}`)) + "?valueInputOption=RAW", { method: "PUT", body: JSON.stringify({ values: [row] }) });
+  else await storeApi("/values/" + encodeURIComponent(tabRange(s.rewardsTab, "A:D")) + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { method: "POST", body: JSON.stringify({ values: [row] }) });
+}
+async function openRewardEditor(name) {
+  if (!isChoreAdmin()) return;
+  let d; try { d = await loadStore(); } catch (e) { return addEventNotice("Rewards", esc(e.message), ""); }
+  const r = name ? d.rewards.find(x => x.name === name) : null; if (name && !r) return renderStore();
+  const v = r || { name: "", cost: 20, emoji: "🎁" };
+  const m = modalBegin(); m.style.setProperty("--c", "var(--accent)");
+  m.innerHTML = `<button class="close" aria-label="Close" data-act="close">×</button><h3 id="mTitle">${r ? "✏️ Change reward" : "➕ Add a reward"}</h3>
+    <form class="addev">
+      <label>Reward<input name="name" value="${esc(v.name)}" maxlength="80" required placeholder="e.g. Stay up 30 minutes later"></label>
+      <div class="two"><label>Price (points)<input name="cost" type="number" min="1" max="9999" step="1" inputmode="numeric" value="${v.cost}" required></label>
+        <label>Icon<input name="emoji" value="${esc(v.emoji)}" maxlength="8"></label></div>
+      <div class="emopick">${REWARD_EMOJI.map(e => `<button type="button" data-emo="${e}" aria-label="${e}">${e}</button>`).join("")}</div>
+      <p class="err" role="alert"></p>
+      <div class="row"><button class="btn" type="submit">💾 Save</button><button class="btn ghost" type="button" data-act="close">Cancel</button>
+        ${r ? `<button class="btn ghost sm" type="button" data-del style="margin-left:auto;color:#a23b1c">🗑️ Remove</button>` : ""}</div>
+    </form>`;
+  $("#modalBg").classList.add("open");
+  const f = m.querySelector("form"), err = f.querySelector(".err");
+  m.querySelectorAll("[data-emo]").forEach(b => b.onclick = () => { f.elements.emoji.value = b.dataset.emo; });
+  const run = async (fn, label) => {
+    m.querySelectorAll("button").forEach(x => x.disabled = true); err.textContent = label;
+    try { await fn(); closeModal(); renderStore(); }
+    catch (e) { if (e.auth) { closeModal(); return setStatus("needs-signin", "Your Google sign-in expired. Sign in again."); }
+      err.textContent = "⚠️ " + e.message; m.querySelectorAll("button").forEach(x => x.disabled = false); }
+  };
+  f.addEventListener("submit", ev => {
+    ev.preventDefault();
+    const nm = f.elements.name.value.trim(), cost = Math.round(Number(f.elements.cost.value));
+    if (!nm) { err.textContent = "Give the reward a name."; return; }
+    if (!(cost > 0)) { err.textContent = "Set a price of at least 1 point."; return; }
+    run(() => saveReward(r ? r.name : "", { name: nm, cost, emoji: f.elements.emoji.value.trim() || "🎁" }), "Saving…");
+  });
+  const del = m.querySelector("[data-del]");
+  if (del) del.onclick = () => { if (!del.dataset.sure) { del.dataset.sure = "1"; del.textContent = "Tap again to remove"; return; } run(() => saveReward(r.name, null), "Removing…"); };
+  f.elements.name.focus();
 }
 async function storeAction(btn, fn) {
   const msg = $("#storeMsg"); btn.disabled = true; if (msg) msg.textContent = "Saving…";
@@ -3008,6 +3105,7 @@ document.addEventListener("click", ev => {
   if (t.dataset.act === "photos") return openPhotos();
   if (t.dataset.act === "retry-store") return renderStore();
   if (t.dataset.act === "store-buy") return confirmRedeem(t.dataset.kid, t.dataset.reward);
+  if (t.dataset.act === "reward-edit") return openRewardEditor(t.dataset.reward);
   if (t.dataset.act === "store-give" || t.dataset.act === "store-cancel") {
     const id = t.closest("[data-order]").dataset.order;
     if (t.dataset.act === "store-cancel" && !t.dataset.sure) { t.dataset.sure = "1"; t.textContent = "Tap again to cancel"; return; }
