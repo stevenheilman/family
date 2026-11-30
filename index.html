@@ -401,8 +401,25 @@ details.sub > summary{cursor:pointer;padding:14px 16px;font-weight:800;font-size
 .xlist li .it{flex:1;min-width:0;font-weight:700}
 .xlist li .it a{display:inline-block;font-size:.78rem;font-weight:800;margin-left:6px;color:#1e7a46;text-decoration:none;
   background:#e6f4ea;padding:1px 8px;border-radius:999px;white-space:nowrap}
-.xlist li .x{border:0;background:none;color:#b9a98f;cursor:pointer;font-size:1rem;padding:0 2px;line-height:1.4;opacity:.55}
-.xlist li .x:hover{opacity:1;color:#b3262f}
+.xlist li{flex-direction:column;align-items:stretch;gap:4px;padding-left:26px;position:relative}
+.xlist li::before{position:absolute;left:4px;top:9px}
+.xlist .xrow{display:flex;align-items:flex-start;gap:6px}
+.xlist .xacts{display:flex;gap:2px;flex:none}
+.xlist li .x,.xlist li .xi{border:0;background:none;color:#b9a98f;cursor:pointer;font-size:.95rem;padding:0 3px;line-height:1.4;opacity:.6}
+.xlist li .xi[aria-pressed="true"]{opacity:1}
+.xlist li .x:hover,.xlist li .xi:hover{opacity:1}
+.xlist li .x:hover{color:#b3262f}
+.xlist button.armed{opacity:1;color:#b3262f;font-size:.75rem;font-weight:800}
+.xlist .xclaim{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.8rem}
+.xlist .xclaim.taken{color:#1e7a46}
+.xlist .xclaim button,.xlist .xchanged button{border:1px solid #e2d3bb;background:#fff;border-radius:999px;padding:3px 10px;font-weight:800;font-size:.76rem;cursor:pointer;color:#5c4a33}
+.xlist .xclaim .xget{border-color:#1e7a46;color:#1e7a46}
+.xlist .xclaim .xget:hover{background:#1e7a46;color:#fff}
+.xlist li.taken{background:#eef7f0;border-radius:10px}
+.xlist li.taken .it{color:#55705d}
+.xlist .xchanged{font-size:.78rem;background:#fff1db;border:1px solid #f0c27a;color:#7a4a00;border-radius:10px;padding:6px 9px;overflow-wrap:anywhere}
+.xlist .xchanged button{margin-top:4px}
+.xlist .xremoved{margin:8px 14px 0}
 .xlist .xempty{color:#8a7a62;font-style:italic;text-align:center;padding:14px 8px}
 .xlist form{display:flex;gap:6px;padding:10px 14px 0}
 .xlist form input{flex:1;min-width:0;font:inherit;font-size:.9rem;padding:8px 11px;border-radius:999px;border:1px solid #e2d3bb;background:#fff}
@@ -835,11 +852,12 @@ const CONFIG = {
   photos: { sheetId: "1ay9DWv2RinaUduNtLcpfJZRy80iV8EWFCOcTQP5WXBU", tab: "Photos", settingsTab: "Photo Settings" },
 
   /* Christmas Lists: the "Heilman Christmas Lists" Google Sheet in the Family Hub folder.
-     Row 1 = one family member per column (rename or add people right in the sheet); each cell below is one wish.
-     Put a link anywhere in a cell to show a 🔗 button; start a wish with * or ⭐ to mark it a top wish. */
-  christmas: { sheetId: "1QtQa-ZQSUbjTZN3apV0uUzeQA4yaZcZyqX0PT5BR3zg", tab: "Christmas Lists",
-               people: [ { name: "Steven", emoji: "🎅" }, { name: "Tina", emoji: "🤶" },
-                         { name: "Graham", emoji: "🦉" }, { name: "Holden", emoji: "🦊" } ] },
+     Wishes tab = one row per wish · Gift Tracker tab = who's getting what (never shown to the person it's for).
+     people = whose lists show, in this order; email = how the site knows whose own list it is. */
+  christmas: { sheetId: "1QtQa-ZQSUbjTZN3apV0uUzeQA4yaZcZyqX0PT5BR3zg",
+               wishesTab: "Wishes", trackerTab: "Gift Tracker (no peeking!)", oldTab: "Christmas Lists",
+               people: [ { name: "Steven", emoji: "🎅", email: "steven.heilman2.0@gmail.com" }, { name: "Tina", emoji: "🤶", email: "tinarheilman@gmail.com" },
+                         { name: "Graham", emoji: "🦉", email: "graham.cv.heilman@gmail.com" }, { name: "Holden", emoji: "🦊", email: "holden.p.heilman@gmail.com" } ] },
 
   links: {
     groceryForm:  "https://docs.google.com/forms/d/e/1FAIpQLSdRAnp_8KLG0Epxlb-eWuW3nB6prKEQcEIXRQFUPUbeWuLpvw/viewform?embedded=true",
@@ -2239,7 +2257,6 @@ function renderEmbeds() {
    here, or edit the sheet directly.
    ===================================================================== */
 const xmasApi = (path, opts = {}) => sheetsApi(path, opts, CONFIG.christmas.sheetId);
-const xmasRange = cols => `'${CONFIG.christmas.tab}'!${cols}`;
 const colLetter = i => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
 let xmasTabOk = false;
 function xmasDecor() {
@@ -2254,30 +2271,6 @@ function xmasCountdown() {
   if (now > xmas) xmas = new Date(now.getFullYear() + 1, 11, 25);
   const n = dayDiff(now, xmas);
   $("#xmasCount").textContent = n === 0 ? "🎄 Merry Christmas! 🎄" : n === 1 ? "🎅 Just 1 more sleep until Christmas!" : `🎅 ${n} sleeps until Christmas!`;
-}
-async function ensureXmasTab() {
-  if (xmasTabOk) return;
-  const c = CONFIG.christmas;
-  const meta = await xmasApi("?fields=sheets.properties.title");
-  if (!(meta.sheets || []).some(sh => sh.properties.title === c.tab)) {
-    const r = await xmasApi(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: [{ addSheet: { properties: { title: c.tab, gridProperties: { frozenRowCount: 1 } } } }] }) });
-    const sid = r.replies[0].addSheet.properties.sheetId;
-    await xmasApi("/values/" + encodeURIComponent(xmasRange("A1:" + colLetter(c.people.length - 1) + "1")) + "?valueInputOption=RAW",
-      { method: "PUT", body: JSON.stringify({ values: [c.people.map(p => p.name)] }) });
-    await xmasApi(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: [
-      { repeatCell: { range: { sheetId: sid, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true }, backgroundColor: { red: .99, green: .9, blue: .9 } } }, fields: "userEnteredFormat(textFormat,backgroundColor)" } },
-      { updateDimensionProperties: { range: { sheetId: sid, dimension: "COLUMNS", startIndex: 0, endIndex: c.people.length }, properties: { pixelSize: 260 }, fields: "pixelSize" } }
-    ] }) });
-  }
-  xmasTabOk = true;
-}
-async function loadXmas() {
-  await ensureXmasTab();
-  const j = await xmasApi("/values/" + encodeURIComponent(xmasRange("A1:Z")) + "?majorDimension=COLUMNS");
-  return (j.values || []).map((col, i) => ({
-    name: String(col[0] || "").trim(), col: i,
-    items: col.slice(1).map((v, k) => ({ text: String(v || "").trim(), row: k + 2 })).filter(x => x.text)
-  })).filter(p => p.name);
 }
 function xmasItem(text) {
   const url = (text.match(/https?:\/\/[^\s]+/) || [])[0] || "";
@@ -2295,6 +2288,105 @@ function xmasNotice(e) {
   return `<div class="notice warn"><b>The Christmas lists couldn't load</b>${esc(e.message)}<div class="row" style="margin-top:10px"><button class="btn sm" data-act="retry-xmas">↻ Try again</button></div>
     <p class="small"><a href="${url}" target="_blank" rel="noopener">Open the sheet ↗</a></p></div>`;
 }
+/* Wishes tab:       A ID · B Whose list · C Wish · D Link · E Top wish (Yes) · F Added by · G Updated
+   Gift Tracker tab: A Wish ID · B For · C Wish (when taken) · D Taken by · E Taken on · F Status (Taken / Changed / Removed)
+                     G Wish before the change · H Changed on
+   The site never shows the tracker to the person the gift is for, so gifts stay a surprise. */
+const WISH_HEAD = ["ID", "Whose list", "Wish", "Link", "Top wish (Yes)", "Added by", "Updated"];
+const TRACK_HEAD = ["Wish ID", "For", "Wish (when taken)", "Taken by", "Taken on", "Status (Taken / Changed / Removed)", "Wish before the change", "Changed on"];
+const wishRange = cols => `'${CONFIG.christmas.wishesTab}'!${cols}`, trackRange = cols => `'${CONFIG.christmas.trackerTab}'!${cols}`;
+async function ensureXmasTab() {
+  if (xmasTabOk) return;
+  const c = CONFIG.christmas;
+  const meta = await xmasApi("?fields=sheets.properties(title,sheetId)");
+  const tabs = (meta.sheets || []).map(s => s.properties), has = t => tabs.some(x => x.title === t);
+  if (!has(c.trackerTab)) await ensureTab(xmasApi, c.trackerTab, TRACK_HEAD);
+  if (!has(c.wishesTab)) {
+    await ensureTab(xmasApi, c.wishesTab, WISH_HEAD);
+    const old = tabs.find(x => x.title === c.oldTab);
+    if (old) {   // one-time move from the old layout (one column per person) to one row per wish
+      const j = await xmasApi("/values/" + encodeURIComponent(`'${c.oldTab}'!A1:Z`) + "?majorDimension=COLUMNS");
+      const rows = [];
+      (j.values || []).forEach(col => {
+        const name = String(col[0] || "").trim(); if (!name) return;
+        col.slice(1).forEach(v => { const t = String(v || "").trim(); if (!t) return; const x = xmasItem(t); rows.push([newId(), name, x.label, x.url, x.top ? "Yes" : "", "", nowStamp()]); });
+      });
+      if (rows.length) await xmasApi("/values/" + encodeURIComponent(wishRange("A:G")) + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { method: "POST", body: JSON.stringify({ values: rows }) });
+      await xmasApi(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: [{ updateSheetProperties: { properties: { sheetId: old.sheetId, title: c.oldTab + " (old, not used)" }, fields: "title" } }] }) });
+    }
+  }
+  xmasTabOk = true;
+}
+async function loadXmas() {
+  await ensureXmasTab();
+  const q = "?ranges=" + encodeURIComponent(wishRange("A2:G")) + "&ranges=" + encodeURIComponent(trackRange("A2:H"));
+  const j = await xmasApi("/values:batchGet" + q);
+  const [wv, tv] = (j.valueRanges || []).map(v => v.values || []);
+  const wishes = (wv || []).map((r, i) => {
+    let text = String(r[2] || "").trim(), url = String(r[3] || "").trim(), top = /^y/i.test(String(r[4] || "").trim());
+    if (!url || /^(\*|⭐)/.test(text)) { const x = xmasItem(text); text = x.label; url = url || x.url; top = top || x.top; }   // typed straight into the sheet
+    return { id: String(r[0] || "").trim() || `row${i + 2}`, who: String(r[1] || "").trim(), text, url, top, by: String(r[5] || ""), row: i + 2 };
+  }).filter(w => w.who && (w.text || w.url));
+  const claims = (tv || []).map((r, i) => ({ wish: String(r[0] || "").trim(), forWho: String(r[1] || ""), text: String(r[2] || ""), by: String(r[3] || ""),
+    on: String(r[4] || ""), status: String(r[5] || "taken").trim().toLowerCase(), was: String(r[6] || ""), row: i + 2 })).filter(c => c.wish && c.by);
+  const names = CONFIG.christmas.people.map(p => p.name);
+  wishes.forEach(w => { if (!names.some(n => n.toLowerCase() === w.who.toLowerCase())) names.push(w.who); });
+  return { people: names.map(n => ({ name: n, items: wishes.filter(w => w.who.toLowerCase() === n.toLowerCase()) })), claims, wishes };
+}
+function xmasMe() {
+  const e = String((state.profile && state.profile.email) || "").toLowerCase();
+  const p = CONFIG.christmas.people.find(x => x.email && x.email.toLowerCase() === e);
+  return p ? p.name : myName();
+}
+const wishText = w => w.text + (w.url ? ` (${w.url})` : "");
+async function xmasMutate(card, fn, busy) {
+  const note = card && card.querySelector(".xnote");
+  if (note) note.textContent = busy;
+  const ctl = card ? [...card.querySelectorAll("button,input")] : []; ctl.forEach(b => b.disabled = true);
+  try { await fn(await loadXmas()); await renderChristmas(); }   // fresh copy first, so we never overwrite someone else's change
+  catch (e) {
+    if (e.auth) return setStatus("needs-signin", "Your Google sign-in expired. Sign in again.");
+    if (note) note.textContent = "⚠️ Didn't save: " + (e.kind === "access" ? "no access to the sheet" : e.message);
+    ctl.forEach(b => b.disabled = false);
+  }
+}
+const putRow = (range, row) => xmasApi("/values/" + encodeURIComponent(range) + "?valueInputOption=RAW", { method: "PUT", body: JSON.stringify({ values: [row] }) });
+const clearRow = range => xmasApi("/values:batchClear", { method: "POST", body: JSON.stringify({ ranges: [range] }) });
+const findWish = (d, id) => { const w = d.wishes.find(x => x.id === id); if (!w) throw new Error("That wish isn't on the list anymore."); return w; };
+const claimOf = (d, id) => d.claims.find(c => c.wish === id && c.status !== "removed");
+async function wishAdd(who, raw) {
+  const x = xmasItem(raw);
+  await xmasApi("/values/" + encodeURIComponent(wishRange("A:G")) + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+    { method: "POST", body: JSON.stringify({ values: [[newId(), who, x.label, x.url, x.top ? "Yes" : "", xmasMe(), nowStamp()]] }) });
+}
+async function wishSave(d, id, ch) {   // ch: { text, url, top }
+  const w = findWish(d, id), next = { ...w, ...ch };
+  await putRow(wishRange(`A${w.row}:G${w.row}`), [w.id.startsWith("row") ? newId() : w.id, w.who, next.text, next.url, next.top ? "Yes" : "", w.by, nowStamp()]);
+  const c = claimOf(d, id);
+  if (c && (next.text !== w.text || next.url !== w.url)) {   // changed after someone took it → flag it for them
+    await putRow(trackRange(`F${c.row}:H${c.row}`), ["Changed", c.was || wishText(w), nowStamp()]);
+  }
+}
+async function wishRemove(d, id) {
+  const w = findWish(d, id), c = claimOf(d, id);
+  await clearRow(wishRange(`A${w.row}:G${w.row}`));
+  if (c) await putRow(trackRange(`F${c.row}:H${c.row}`), ["Removed", c.was || wishText(w), nowStamp()]);
+}
+async function wishClaim(d, id) {
+  const w = findWish(d, id), c = claimOf(d, id);
+  if (c) throw new Error(`${c.by} already took this one.`);
+  if (w.who.toLowerCase() === xmasMe().toLowerCase()) throw new Error("That's your own wish!");
+  await xmasApi("/values/" + encodeURIComponent(trackRange("A:H")) + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+    { method: "POST", body: JSON.stringify({ values: [[w.id, w.who, wishText(w), xmasMe(), ymd(new Date()), "Taken", "", ""]] }) });
+}
+async function wishUnclaim(d, id, trackRow) {
+  const c = trackRow ? d.claims.find(x => x.row === trackRow) : claimOf(d, id); if (!c) return;
+  await clearRow(trackRange(`A${c.row}:H${c.row}`));
+}
+async function wishStillRight(d, id) {   // the gift-getter checked the change: clear the flag
+  const w = findWish(d, id), c = claimOf(d, id); if (!c) return;
+  await putRow(trackRange(`C${c.row}:H${c.row}`), [wishText(w), c.by, c.on, "Taken", "", ""]);
+}
 async function renderChristmas() {
   xmasCountdown();
   const el = $("#xmasLists");
@@ -2303,50 +2395,68 @@ async function renderChristmas() {
   if (!tokenValid()) { el.innerHTML = `<div class="notice"><b>Sign in to see everyone's wish lists</b>The lists are shared with the whole family through Google.
     <div class="row" style="margin-top:10px"><button class="btn sm" data-act="signin">🔐 Sign in with Google</button></div></div>`; return; }
   if (!el.querySelector(".xmas-grid")) el.innerHTML = `<p class="muted"><span class="spinner"></span> Checking the lists twice…</p>`;
-  let people;
-  try { people = await loadXmas(); }
+  let d;
+  try { d = await loadXmas(); }
   catch (e) { if (e.auth) throw e; el.innerHTML = xmasNotice(e); return; }
+  const me = xmasMe(), admin = isChoreAdmin();
   const emojiFor = n => (CONFIG.christmas.people.find(p => p.name.toLowerCase() === n.toLowerCase()) || {}).emoji || "🎁";
   const sheetUrl = `https://docs.google.com/spreadsheets/d/${CONFIG.christmas.sheetId}/edit`;
-  el.innerHTML = `<div class="xmas-grid">${people.map(p => `
-    <div class="xlist" data-xcol="${p.col}" data-xname="${esc(p.name)}">
-      <div class="xh"><span class="em">${emojiFor(p.name)}</span><h2>${esc(p.name)}</h2><small>${p.items.length} ${p.items.length === 1 ? "wish" : "wishes"}</small></div>
-      ${p.items.length ? `<ul>${p.items.map(it => { const x = xmasItem(it.text); return `<li class="${x.top ? "top" : ""}">
-        <span class="it">${esc(x.label)}${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">🔗 link</a>` : ""}</span>
-        <button class="x" data-act="xmas-remove" data-row="${it.row}" data-text="${esc(it.text)}" title="Remove from ${esc(p.name)}'s list" aria-label="Remove ${esc(x.label)}">✕</button></li>`; }).join("")}</ul>`
-        : `<p class="xempty">No wishes yet… ✨</p>`}
+  el.innerHTML = `<div class="xmas-grid">${d.people.map(p => {
+    const mine = p.name.toLowerCase() === me.toLowerCase();   // your own list: no peeking at what's taken
+    const taken = mine ? 0 : p.items.filter(w => claimOf(d, w.id)).length;
+    const removed = mine ? [] : d.claims.filter(c => c.status === "removed" && c.forWho.toLowerCase() === p.name.toLowerCase());
+    return `<div class="xlist" data-xname="${esc(p.name)}">
+      <div class="xh"><span class="em">${emojiFor(p.name)}</span><h2>${esc(p.name)}</h2><small>${p.items.length} ${p.items.length === 1 ? "wish" : "wishes"}${taken ? ` · ${taken} taken` : ""}${mine ? " · your list" : ""}</small></div>
+      ${p.items.length ? `<ul>${p.items.map(w => {
+        const c = mine ? null : claimOf(d, w.id), byMe = c && c.by.toLowerCase() === me.toLowerCase();
+        return `<li class="${w.top ? "top" : ""} ${c ? "taken" : ""}" data-wish="${esc(w.id)}">
+          <div class="xrow"><span class="it">${esc(w.text || "Link")}${w.url ? `<a href="${esc(w.url)}" target="_blank" rel="noopener">🔗 link</a>` : ""}</span>
+            <span class="xacts"><button class="xi" data-act="wish-star" title="${w.top ? "Not a top wish" : "Make it a top wish"}" aria-label="Top wish" aria-pressed="${w.top}">${w.top ? "⭐" : "☆"}</button><button class="xi" data-act="wish-edit" title="Change this wish" aria-label="Edit ${esc(w.text)}">✏️</button><button class="x" data-act="wish-remove" title="Remove from ${esc(p.name)}'s list" aria-label="Remove ${esc(w.text)}">✕</button></span></div>
+          ${mine ? "" : c ? `<div class="xclaim taken"><span>🎁 Taken by <b>${esc(byMe ? "you" : c.by)}</b></span>${byMe || admin ? `<button data-act="wish-unclaim" title="Put it back so someone else can get it">↩ Undo</button>` : ""}</div>
+            ${c.status === "changed" ? `<div class="xchanged">⚠️ <b>Changed after it was taken.</b> When taken it said: “${esc(c.was || c.text)}”${byMe ? ` <button data-act="wish-ok">✓ My gift is still right</button>` : ""}</div>` : ""}`
+            : `<div class="xclaim"><button class="xget" data-act="wish-claim">🎁 I'll get this</button></div>`}
+        </li>`; }).join("")}</ul>` : `<p class="xempty">No wishes yet… ✨</p>`}
+      ${removed.map(c => `<div class="xchanged xremoved" data-track="${c.row}">⚠️ <b>Removed after it was taken</b> (by ${esc(c.by)}): “${esc(c.was || c.text)}”
+        ${c.by.toLowerCase() === me.toLowerCase() || admin ? `<button data-act="wish-dismiss">OK, got it</button>` : ""}</div>`).join("")}
       <form data-xmas-add><input name="wish" placeholder="Add a wish or link…" aria-label="Add a wish to ${esc(p.name)}'s list" maxlength="300" required><button aria-label="Add">＋</button></form>
       <div class="xnote"></div>
-    </div>`).join("")}</div>
-    <p class="small muted xmas-help">Tip: start a wish with ⭐ or * to make it a top wish. Edit everything in the <a href="${sheetUrl}" target="_blank" rel="noopener">Christmas Lists sheet ↗</a> (add a column to add a person).</p>`;
+    </div>`; }).join("")}</div>
+    <p class="small muted xmas-help">☆ tap the star to make a wish a ⭐ top wish · ✏️ change a wish · 🎁 “I'll get this” marks a gift as taken so nobody doubles up.
+      Nobody sees what's taken on their own list. If a wish changes after someone took it, they'll see ⚠️ so they can check their gift.
+      Everything is saved in the <a href="${sheetUrl}" target="_blank" rel="noopener">Christmas Lists sheet ↗</a> (the Gift Tracker tab shows what's taken, so don't peek at it!).</p>`;
 }
-async function xmasWriteColumn(col, items, oldLen) {   // rewrite a person's column (rows 2+) in one step, so there are no gaps
-  const L = colLetter(col), n = Math.max(items.length, oldLen, 1);
-  const values = [...Array(n)].map((_, i) => [items[i] ?? ""]);
-  await xmasApi("/values/" + encodeURIComponent(xmasRange(`${L}2:${L}${n + 1}`)) + "?valueInputOption=RAW",
-    { method: "PUT", body: JSON.stringify({ values }) });
-}
-async function xmasChange(card, fn, busyMsg) {
-  const note = card.querySelector(".xnote"); note.textContent = busyMsg;
-  card.querySelectorAll("button,input").forEach(b => b.disabled = true);
-  try {
-    const people = await loadXmas();            // re-read so we don't overwrite someone else's change
-    const p = people.find(x => x.col === Number(card.dataset.xcol));
-    if (!p) throw new Error("That list isn't in the sheet anymore.");
-    const lastRow = p.items.length ? p.items[p.items.length - 1].row : 1;
-    await xmasWriteColumn(p.col, fn(p.items.map(i => i.text)), lastRow - 1);
-    await renderChristmas();
-  } catch (e) {
-    if (e.auth) return setStatus("needs-signin", "Your Google sign-in expired. Sign in again.");
-    note.textContent = "⚠️ Didn't save: " + (e.kind === "scope" ? "Google Sheets permission needed" : e.kind === "access" ? "no access to the sheet" : e.message);
-    card.querySelectorAll("button,input").forEach(b => b.disabled = false);
-  }
+function openWishEditor(id) {
+  loadXmas().then(d => {
+    const w = d.wishes.find(x => x.id === id); if (!w) return renderChristmas();
+    const m = modalBegin(); m.style.setProperty("--c", "#b3262f");
+    m.innerHTML = `<button class="close" aria-label="Close" data-act="close">×</button><h3 id="mTitle">✏️ Change ${esc(w.who)}'s wish</h3>
+      <form class="addev">
+        <label>Wish<input name="text" value="${esc(w.text)}" maxlength="300" required></label>
+        <label>Link (optional)<input name="url" type="url" value="${esc(w.url)}" placeholder="https://…"></label>
+        <label style="display:flex;align-items:center;gap:8px;font-weight:800"><input type="checkbox" name="top" ${w.top ? "checked" : ""} style="width:auto"> ⭐ Top wish</label>
+        <p class="err" role="alert"></p>
+        <div class="row"><button class="btn" type="submit">💾 Save</button><button class="btn ghost" type="button" data-act="close">Cancel</button></div>
+      </form>`;
+    $("#modalBg").classList.add("open");
+    const f = m.querySelector("form"), err = f.querySelector(".err");
+    f.addEventListener("submit", async ev => {
+      ev.preventDefault();
+      const text = f.elements.text.value.trim(), url = f.elements.url.value.trim();
+      if (!text) { err.textContent = "Type the wish."; return; }
+      m.querySelectorAll("button").forEach(b => b.disabled = true); err.textContent = "Saving…";
+      try { await wishSave(await loadXmas(), id, { text, url, top: f.elements.top.checked }); closeModal(); renderChristmas(); }
+      catch (e) { if (e.auth) { closeModal(); return setStatus("needs-signin", "Your Google sign-in expired. Sign in again."); }
+        err.textContent = "⚠️ " + e.message; m.querySelectorAll("button").forEach(b => b.disabled = false); }
+    });
+    f.elements.text.focus();
+  }).catch(e => addEventNotice("Christmas lists", esc(e.message), ""));
 }
 document.addEventListener("submit", ev => {
   const f = ev.target.closest("form[data-xmas-add]"); if (!f) return;
   ev.preventDefault();
   const wish = f.wish.value.trim(); if (!wish) return;
-  xmasChange(f.closest(".xlist"), items => [...items, wish], "Sending to the North Pole… 🛷");
+  const card = f.closest(".xlist");
+  xmasMutate(card, () => wishAdd(card.dataset.xname, wish), "Sending to the North Pole… 🛷");
 });
 xmasDecor();
 
@@ -3239,13 +3349,21 @@ document.addEventListener("click", ev => {
   if (t.dataset.act === "sheets-consent") return signIn({ consent: true }).catch(e => setStatus("error", e.message));
   if (t.dataset.act === "retry-meals") return renderMeals();
   if (t.dataset.act === "retry-xmas") { xmasTabOk = false; return renderChristmas(); }
-  if (t.dataset.act === "xmas-remove") {
-    const text = t.dataset.text, card = t.closest(".xlist");
-    if (t.dataset.armed !== "1") {   // two taps to remove, so a stray tap doesn't delete a wish
-      t.dataset.armed = "1"; t.textContent = "Remove?"; t.style.opacity = 1; t.style.color = "#b3262f"; t.style.fontSize = ".78rem"; t.style.fontWeight = 800;
-      return setTimeout(() => { if (t.isConnected) { t.dataset.armed = ""; t.textContent = "✕"; t.removeAttribute("style"); } }, 3000);
+  if (t.dataset.act && t.dataset.act.startsWith("wish-")) {
+    const card = t.closest(".xlist"), li = t.closest("[data-wish]"), id = li ? li.dataset.wish : "";
+    if (t.dataset.act === "wish-edit") return openWishEditor(id);
+    if (t.dataset.act === "wish-remove" || t.dataset.act === "wish-unclaim") {
+      if (t.dataset.armed !== "1") {   // two taps, so a stray tap doesn't undo anything
+        const orig = t.textContent; t.dataset.armed = "1"; t.textContent = t.dataset.act === "wish-remove" ? "Remove?" : "Undo?"; t.classList.add("armed");
+        return setTimeout(() => { if (t.isConnected) { t.dataset.armed = ""; t.textContent = orig; t.classList.remove("armed"); } }, 3000);
+      }
+      if (t.dataset.act === "wish-remove") return xmasMutate(card, d => wishRemove(d, id), "Removing…");
+      return xmasMutate(card, d => wishUnclaim(d, id), "Putting it back…");
     }
-    return xmasChange(card, items => { const i = items.indexOf(text); if (i >= 0) items.splice(i, 1); return items; }, "Removing…");
+    if (t.dataset.act === "wish-star") return xmasMutate(card, async d => { const w = findWish(d, id); await wishSave(d, id, { top: !w.top }); }, "Saving…");
+    if (t.dataset.act === "wish-claim") return xmasMutate(card, d => wishClaim(d, id), "Taking it… 🎁");
+    if (t.dataset.act === "wish-ok") return xmasMutate(card, d => wishStillRight(d, id), "Saving…");
+    if (t.dataset.act === "wish-dismiss") return xmasMutate(card, d => wishUnclaim(d, "", Number(t.closest("[data-track]").dataset.track)), "Saving…");
   }
   if (t.dataset.act === "showall" || t.dataset.act === "hideall") {
     state.hidden = new Set(t.dataset.act === "hideall" ? state.calendars.map(c => c.id) : []);
