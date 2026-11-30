@@ -57,6 +57,8 @@ nav.tabs a{
 }
 nav.tabs a:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 nav.tabs a[aria-current="page"]{background:var(--accent);color:#fff}
+.navav{display:inline-grid;place-items:center;width:1.35em;height:1.35em;vertical-align:-.25em;border-radius:50%;overflow:hidden}
+.navav img{width:100%;height:100%;object-fit:cover;display:block}
 .menu-btn{display:none;margin-left:auto;border:1px solid var(--line);background:var(--card);
   border-radius:999px;padding:8px 14px;font-weight:800;color:var(--ink);cursor:pointer}
 @media (max-width:420px){.brand b .pre{display:none}}
@@ -512,8 +514,8 @@ footer{padding:24px 0 40px;color:var(--muted);font-size:.84rem;text-align:center
       <a href="#meals">🍽️ Meals</a>
       <a href="#chores">⭐ Chores</a>
       <a href="#todo">✅ To Do</a>
-      <a href="#graham">🦉 Graham</a>
-      <a href="#holden">🦊 Holden</a>
+      <a href="#graham"><span class="navav" data-navav="Graham">🦉</span> Graham</a>
+      <a href="#holden"><span class="navav" data-navav="Holden">🦊</span> Holden</a>
       <a href="#board">📌 Board</a>
       <a href="#christmas">🎄 Christmas</a>
     </nav>
@@ -1264,7 +1266,7 @@ async function boot() {
     renderAccount();
     if (!state.calendars.length) return setStatus("error", "No calendars were found on this Google account.");
     if (MODE === "google") await loadHiddenEvents();
-    state.status = "ready"; renderAll(); refreshBackground();
+    state.status = "ready"; renderAll(); refreshBackground(); refreshAvatars();
   } catch (e) {
     if (e && e.auth) return setStatus("needs-signin", "Your Google sign-in expired. Sign in again to refresh the calendar.");
     setStatus("error", MODE === "claude" ? mcpErrorText(e) : (e.message || "Couldn't load Google Calendar."));
@@ -1560,6 +1562,20 @@ function canEditAvatar(name) {
 const avatarHtml = name => canEditAvatar(name)
   ? `<button class="avatar avbtn" data-act="pick-avatar" data-kid="${esc(name)}" title="Change your avatar">${avatarInner(name)}<span class="avedit">✏️</span></button>`
   : `<span class="avatar" title="${esc(name)}">${avatarInner(name)}</span>`;
+// Avatars show everywhere a kid appears, including the menu. The last known ones are remembered on
+// this device so the menu is right immediately, then refreshed from the Avatars tab after sign-in.
+state.avatars = store.get("avatars", null) || undefined;
+function setAvatars(rows) {
+  state.avatars = {};
+  (rows || []).forEach((r, i) => { const n = String(r[0] || "").trim(); if (n) state.avatars[n.toLowerCase()] = { emoji: String(r[1] || "").trim(), pic: String(r[2] || "").trim(), row: i + 2 }; });
+  avatarsChanged();
+}
+function avatarsChanged() { store.set("avatars", state.avatars || null); renderNavAvatars(); }
+function renderNavAvatars() { document.querySelectorAll("[data-navav]").forEach(el => { el.innerHTML = avatarInner(el.dataset.navav); }); }
+async function refreshAvatars() {
+  if (MODE === "claude" || !tokenValid()) return;
+  try { const j = await choresApi("/values/" + encodeURIComponent(tabRange(CONFIG.choresSheet.avatarTab, "A2:C"))); setAvatars(j.values || []); } catch { /* keep the remembered ones */ }
+}
 const avatarInner = name => { const a = avatarOf(name); return a.pic ? `<img src="${esc(a.pic)}" alt="">` : esc(a.emoji); };
 function shrinkImage(file) {   // center-crop to a small square JPEG so it fits in one sheet cell
   return new Promise((res, rej) => {
@@ -1587,6 +1603,7 @@ async function saveAvatar(name, emoji, pic) {
   if (idx >= 0) await choresApi("/values/" + encodeURIComponent(tabRange(t.avatarTab, `A${idx + 2}:C${idx + 2}`)) + "?valueInputOption=RAW", { method: "PUT", body: JSON.stringify({ values: [row] }) });
   else await choresApi("/values/" + encodeURIComponent(tabRange(t.avatarTab, "A:C")) + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { method: "POST", body: JSON.stringify({ values: [row] }) });
   (state.avatars = state.avatars || {})[name.toLowerCase()] = { emoji: emoji || "", pic: pic || "" };
+  avatarsChanged();
 }
 function openAvatarPicker(name) {
   if (MODE === "claude" || !tokenValid()) return addEventNotice("Choose an avatar", "Sign in on the family site to change avatars.", `<button class="btn sm" data-act="signin">🔐 Sign in with Google</button>`);
@@ -1672,8 +1689,7 @@ async function loadChoreData() {
     "&ranges=" + encodeURIComponent(tabRange(t.adjustTab, "A2:D")) + "&ranges=" + encodeURIComponent(tabRange(t.avatarTab, "A2:C")) + "&valueRenderOption=UNFORMATTED_VALUE";
   const j = await choresApi("/values:batchGet" + q);
   const [cv, lv, av, pv] = (j.valueRanges || []).map(v => v.values || []);
-  state.avatars = {};
-  (pv || []).forEach((r, i) => { const n = String(r[0] || "").trim(); if (n) state.avatars[n.toLowerCase()] = { emoji: String(r[1] || "").trim(), pic: String(r[2] || "").trim(), row: i + 2 }; });
+  setAvatars(pv);
   const adjust = (av || []).filter(r => String(r[1] || "").trim() && Number(r[2]))
     .map(r => ({ date: r[0] ? normDate(r[0]) : "", kid: String(r[1]).trim(), points: Number(r[2]), note: String(r[3] || "") }));
   const chores = [], retired = [];
@@ -2901,6 +2917,7 @@ $("#modalBg").addEventListener("click", e => { if (e.target.id === "modalBg") cl
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
 
 /* ---------- go ---------- */
+renderNavAvatars();
 { const c = store.get("bgPhoto", null); if (c && c.src) applyBackground(c.src, c.crop); }   // show the last family photo right away
 // Always open on Home: a link or bookmark that ends in #calendar, #chores, etc. still starts on Home.
 if (location.hash) { try { history.replaceState(null, "", location.pathname + location.search); } catch { location.hash = ""; } }
