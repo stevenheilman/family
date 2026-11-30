@@ -320,6 +320,9 @@ details.sub > summary{cursor:pointer;padding:14px 16px;font-weight:800;font-size
 .donelist .dld{font-size:.74rem;font-weight:700;color:var(--muted)}
 .donelist .dlb{font-size:.74rem;font-weight:800;color:#b45309}
 .donelist .dlp{font-weight:800;min-width:24px;text-align:right}
+.donelist li.dlspent .dln,.donelist li.dlspent .dlp,.donelist li.dlspent .dlchk,.dbspent{color:#b42318;font-weight:800}
+.donelist li.dlbonus .dln,.donelist li.dlbonus .dlp{color:#2e7d32;font-weight:700}
+.donelist .dlpad{width:28px;flex:none}
 .donelist .dlundo{border:1px solid var(--line);background:var(--card);border-radius:8px;width:28px;height:24px;cursor:pointer;color:var(--muted);padding:0;font-size:.8rem}
 .chore.done{opacity:.85;background:color-mix(in srgb,var(--c) 8%,var(--card))}
 .chore.done .info b{text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--c) 70%,transparent)}
@@ -692,14 +695,12 @@ footer{padding:24px 0 40px;color:var(--muted);font-size:.84rem;text-align:center
     <div class="page-head">
       <div><h1>Chores</h1><p>Pick a chore, get it done, earn points. Points keep adding up (they never reset) until you spend them in the 🛍️ Points Store.</p></div>
       <div class="row">
-        <button class="btn ghost sm" id="chPrev" aria-label="Previous week">← Prev</button>
-        <button class="btn ghost sm" id="chToday">This week</button>
-        <button class="btn ghost sm" id="chNext" aria-label="Next week">Next →</button>
-        <button class="btn ghost sm" data-act="late-chore" style="display:none">🕓 Log a past chore</button>
+        <button class="btn sm" data-act="late-chore" style="display:none">🕓 Log a past chore</button>
         <button class="btn sm" data-act="add-chore">➕ Add a chore</button>
       </div>
     </div>
     <p class="muted small" id="chRange" style="margin:-8px 0 14px"></p>
+    <p class="small" id="chTopMsg" role="status" style="margin:-6px 0 12px;font-weight:800;color:#2e7d32;min-height:0"></p>
     <div id="chores"><span class="spinner"></span></div>
   </section>
 
@@ -1854,10 +1855,9 @@ function weekTotals(log, week) {
   return tot;
 }
 async function renderChores() {
-  if (!choreWeek) choreWeek = mondayOf(new Date());
+  choreWeek = mondayOf(new Date());   // the Chores page always shows the current week
   const thisWeek = mondayOf(new Date()), isNow = sameDay(choreWeek, thisWeek), wk = ymd(choreWeek);
   $("#chRange").textContent = `Week of Monday ${fmt(choreWeek, { month: "long", day: "numeric" })} – Sunday ${fmt(addDays(choreWeek, 6), { month: "long", day: "numeric", year: "numeric" })}${isNow ? " · This week" : ""}`;
-  $("#chNext").disabled = isNow;
   const el = $("#chores");
   if (MODE === "claude") { el.innerHTML = `<p class="empty">Chores work on the family site (they're saved to the family's Google Sheet), not in this preview.</p>`; return; }
   if (!CONFIG.googleClientId) { el.innerHTML = statusBlock(); return; }
@@ -1907,12 +1907,12 @@ async function renderChores() {
       ${doing.length ? `<div class="chore-sec"><h3>⏳ In progress</h3><div class="chores">${doing.map(([c, e]) => row(c, "", kidColor(e.kid),
         `<span class="tag" style="--c:${kidColor(e.kid)}">${esc(e.kid)} is on it</span>`,
         `<button class="btn sm" data-act="chore-done">✅ Done!</button><button class="btn ghost sm" data-act="chore-drop">Put it back</button>` + editBtn)).join("")}</div></div>` : ""}
-      ${doneBoxes(kids, done, "Done this week", true, today)}
+      ${doneBoxes(kids, done, "Done this week", true, today, weekAdjust(data.adjust, wk))}
       ${admin && data.retired.length ? `<details class="chore-sec" style="margin-top:14px"><summary class="small muted" style="cursor:pointer;font-weight:800">🗄️ Retired chores (${data.retired.length})</summary>
         <div class="chores" style="margin-top:10px">${data.retired.map(c => row(c, "done", "#8a8a8a", `<span class="tag" style="--c:#8a8a8a">Retired</span>`, editBtn)).join("")}</div></details>` : ""}`;
   } else {
     const done = data.log.filter(l => l.week === wk && l.status === "done").sort((a, b) => (b.day || "").localeCompare(a.day || ""));
-    body = doneBoxes(kids, done, "Done that week", false, today);
+    body = doneBoxes(kids, done, "Done that week", false, today, weekAdjust(data.adjust, wk));
   }
   el.innerHTML = `<div class="card">${scores}${body}<p class="small muted" style="margin-top:18px">📅 Daily chores reset every day, 🔁 weekly chores every Monday, and 🔄 as-needed chores can be done again any time. 🔥 Do the same daily chore ${STREAK_DAYS} days in a row for a +${STREAK_BONUS * 100}% bonus.
     ${admin ? `Parents: tap ✏️ on a chore to change its name, points or how often, or to retire it. ` : ""}Running totals live in the
@@ -1921,12 +1921,19 @@ async function renderChores() {
 }
 // "Done" lists: one compact, collapsible list per boy (open/closed is remembered while you use the page).
 const doneOpen = new Set();
-function doneBoxes(kids, done, title, canUndo, today) {
+// Point changes in a week that aren't chores: rewards bought in the Points Store, and bonus/minus points parents added.
+const weekAdjust = (adjust, wk) => { const end = ymd(addDays(parseYMD(wk), 6)); return (adjust || []).filter(a => a.date && a.date >= wk && a.date <= end); };
+function doneBoxes(kids, done, title, canUndo, today, adj = []) {
   return `<div class="chore-sec"><h3>✅ ${title}</h3><div class="doneboxes">${kids.map(k => {
     const mine = done.filter(l => l.kid.toLowerCase() === k.name.toLowerCase()), pts = mine.reduce((s, l) => s + l.points, 0);
+    const moves = adj.filter(a => a.kid.toLowerCase() === k.name.toLowerCase()), spent = -moves.filter(a => a.points < 0).reduce((s, a) => s + a.points, 0),
+          bonus = moves.filter(a => a.points > 0).reduce((s, a) => s + a.points, 0);
+    const label = a => { const m = String(a.note || "").match(/Points Store:\s*(.*?)\s*\(#[^)]*\)\s*$/); return m ? `🛍️ ${m[1]}` : a.points < 0 ? `➖ ${a.note || "Points taken off"}` : `🎁 ${a.note || "Bonus points"}`; };
+    const moveRows = moves.map(a => `<li class="${a.points < 0 ? "dlspent" : "dlbonus"}"><span class="dlchk">${a.points < 0 ? "−" : "+"}</span><span class="dln">${esc(label(a))}</span>
+        <span class="dld">${a.date === today ? "Today" : fmt(parseYMD(a.date), { weekday: "short" })}</span><span class="dlp">${a.points > 0 ? "+" : ""}${a.points}</span>${canUndo ? `<span class="dlpad"></span>` : ""}</li>`).join("");
     return `<details class="donebox" style="--c:${k.color}" data-kid="${esc(k.name)}" ${doneOpen.has(k.name) ? "open" : ""}>
-      <summary><span class="avatar">${avatarInner(k.name)}</span><span class="dbname"><b>${esc(k.name)}</b><small>${mine.length} chore${mine.length === 1 ? "" : "s"} · +${pts} pts</small></span><span class="dbchev">▸</span></summary>
-      ${mine.length ? `<ul class="donelist">${mine.map(l => `<li data-chore="${esc(l.name)}" data-row="${l.row}"><span class="dlchk">✓</span><span class="dln">${esc(l.name)}</span>
+      <summary><span class="avatar">${avatarInner(k.name)}</span><span class="dbname"><b>${esc(k.name)}</b><small>${mine.length} chore${mine.length === 1 ? "" : "s"} · +${pts + bonus} pts${spent ? ` · <span class="dbspent">🛍️ −${spent}</span>` : ""}</small></span><span class="dbchev">▸</span></summary>
+      ${mine.length || moves.length ? `<ul class="donelist">${moveRows}${mine.map(l => `<li data-chore="${esc(l.name)}" data-row="${l.row}"><span class="dlchk">✓</span><span class="dln">${esc(l.name)}</span>
         ${l.day ? `<span class="dld">${l.day === today ? "Today" : fmt(parseYMD(l.day), { weekday: "short" })}</span>` : ""}${l.bonus ? `<span class="dlb" title="Streak bonus">🔥+${l.bonus}</span>` : ""}
         <span class="dlp">${l.points}</span>${canUndo ? `<button class="dlundo" data-act="chore-undo" title="Undo">↩</button>` : ""}</li>`).join("")}</ul>`
         : `<p class="empty small" style="margin:6px 12px 10px">Nothing yet.</p>`}</details>`; }).join("")}</div></div>`;
@@ -1988,7 +1995,7 @@ async function openLateChore(presetDay) {
   const groups = [["daily", "📅 Daily"], ["weekly", "🔁 Weekly"], ["asneeded", "🔄 As needed"]];
   const m = modalBegin(); m.style.setProperty("--c", "var(--accent)");
   m.innerHTML = `<button class="close" aria-label="Close" data-act="close">×</button><h3 id="mTitle">🕓 Log a past chore</h3>
-    <p class="small muted" style="margin:0 0 12px">Forgot to tap Done? Add it here for the day it was really done, any day from last Monday to today.</p>
+    <p class="small muted" style="margin:0 0 12px">Forgot to tap Done? Add it here for the day it was really done (any day from last Monday to today).</p>
     <form class="addev">
       ${kids.length > 1 ? `<label>Who did it<span class="seg kidseg">${kids.map((k, i) => `<button type="button" data-kid="${esc(k.name)}" aria-pressed="${i === 0}">${avatarInner(k.name)} ${esc(k.name)}</button>`).join("")}</span></label>`
         : `<p style="margin:0"><b>${esc(kids[0].name)}</b></p>`}
@@ -1996,13 +2003,12 @@ async function openLateChore(presetDay) {
         ${groups.map(([f, lbl]) => { const list = data.chores.filter(c => c.freq === f); return list.length ? `<optgroup label="${lbl}">${list.map(c => `<option value="${esc(c.name)}">${esc(c.name)} · ${c.points} pts</option>`).join("")}</optgroup>` : ""; }).join("")}</select></label>
       <label>Day it was done<input type="date" name="day" min="${min}" max="${max}" value="${day0}" required></label>
       <p class="err small" role="alert" style="min-height:1.2em;margin:0"></p>
-      <div class="row"><button class="btn" type="submit">✅ Add it</button><button class="btn ghost" type="button" data-finish>Done</button></div>
+      <div class="row"><button class="btn" type="submit">✅ Add it</button><button class="btn ghost" type="button" data-act="close">Cancel</button></div>
     </form>`;
   $("#modalBg").classList.add("open");
   const f = m.querySelector("form"), err = f.querySelector(".err"), add = f.querySelector("button[type=submit]");
   let who = kids[0].name;
   m.querySelectorAll(".kidseg [data-kid]").forEach(b => b.onclick = () => { who = b.dataset.kid; m.querySelectorAll(".kidseg [data-kid]").forEach(x => x.setAttribute("aria-pressed", x === b)); });
-  m.querySelector("[data-finish]").onclick = () => closeModal();
   f.addEventListener("submit", async ev => {
     ev.preventDefault();
     const chore = f.elements.chore.value, day = f.elements.day.value;
@@ -2011,10 +2017,9 @@ async function openLateChore(presetDay) {
     add.disabled = true; err.style.color = ""; err.textContent = "Adding…";
     try {
       const r = await logPastChore(chore, who, day);
-      err.style.color = "#2e7d32";
-      err.textContent = `✓ Added "${chore}" for ${who} on ${fmt(parseYMD(day), { weekday: "long", month: "short", day: "numeric" })}: +${r.pts} pts${r.bonus ? ` (incl. 🔥 +${r.bonus} streak bonus)` : ""}. Add another or tap Done.`;
-      f.elements.chore.value = "";
-      renderChores().catch(() => {});   // update the page behind as we go
+      closeModal(); await renderChores().catch(() => {});
+      const msg = $("#chTopMsg"); clearTimeout(openLateChore.t); openLateChore.t = setTimeout(() => { msg.textContent = ""; }, 10000);
+      if (msg) msg.textContent = `✓ Added "${chore}" for ${who} on ${fmt(parseYMD(day), { weekday: "long", month: "short", day: "numeric" })}: +${r.pts} pts${r.bonus ? ` (incl. 🔥 +${r.bonus} streak bonus)` : ""}.`;
     } catch (e) {
       if (e.auth) { closeModal(); return setStatus("needs-signin", "Your Google sign-in expired. Sign in again."); }
       err.style.color = "#a23b1c"; err.textContent = "⚠️ " + (e.kind === "access" ? "This account can't edit the chore sheet." : e.message);
@@ -2107,9 +2112,6 @@ async function deleteChore(name) {
   await choresApi(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: [{ deleteDimension: {
     range: { sheetId: sh.properties.sheetId, dimension: "ROWS", startIndex: c.row - 1, endIndex: c.row } } }] }) });
 }
-$("#chPrev").onclick = () => { choreWeek = addDays(choreWeek || mondayOf(new Date()), -7); renderChores(); };
-$("#chNext").onclick = () => { const n = addDays(choreWeek || mondayOf(new Date()), 7); if (n <= mondayOf(new Date())) { choreWeek = n; renderChores(); } };
-$("#chToday").onclick = () => { choreWeek = mondayOf(new Date()); renderChores(); };
 
 /* ---------- Kids ---------- */
 function noSchoolSet() {
