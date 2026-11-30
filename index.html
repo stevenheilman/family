@@ -323,6 +323,9 @@ details.sub > summary{cursor:pointer;padding:14px 16px;font-weight:800;font-size
 .donelist li.dlspent .dln,.donelist li.dlspent .dlp,.donelist li.dlspent .dlchk,.dbspent{color:#b42318;font-weight:800}
 .donelist li.dlbonus .dln,.donelist li.dlbonus .dlp{color:#2e7d32;font-weight:700}
 .donelist .dlpad{width:28px;flex:none}
+.donelist li.dlcarry{border-top:0;background:color-mix(in srgb,var(--c) 10%,transparent);border-radius:8px;margin-bottom:2px}
+.donelist li.dlcarry .dln,.donelist li.dlcarry .dlchk{color:var(--ink);font-weight:700}
+.donelist li.dlnone .dln{font-style:italic}
 .donelist .dlundo{border:1px solid var(--line);background:var(--card);border-radius:8px;width:28px;height:24px;cursor:pointer;color:var(--muted);padding:0;font-size:.8rem}
 .chore.done{opacity:.85;background:color-mix(in srgb,var(--c) 8%,var(--card))}
 .chore.done .info b{text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--c) 70%,transparent)}
@@ -1907,12 +1910,12 @@ async function renderChores() {
       ${doing.length ? `<div class="chore-sec"><h3>⏳ In progress</h3><div class="chores">${doing.map(([c, e]) => row(c, "", kidColor(e.kid),
         `<span class="tag" style="--c:${kidColor(e.kid)}">${esc(e.kid)} is on it</span>`,
         `<button class="btn sm" data-act="chore-done">✅ Done!</button><button class="btn ghost sm" data-act="chore-drop">Put it back</button>` + editBtn)).join("")}</div></div>` : ""}
-      ${doneBoxes(kids, done, "Done this week", true, today, weekAdjust(data.adjust, wk))}
+      ${doneBoxes(kids, done, "Done this week", true, today, weekAdjust(data.adjust, wk), carriedIn(data, wk))}
       ${admin && data.retired.length ? `<details class="chore-sec" style="margin-top:14px"><summary class="small muted" style="cursor:pointer;font-weight:800">🗄️ Retired chores (${data.retired.length})</summary>
         <div class="chores" style="margin-top:10px">${data.retired.map(c => row(c, "done", "#8a8a8a", `<span class="tag" style="--c:#8a8a8a">Retired</span>`, editBtn)).join("")}</div></details>` : ""}`;
   } else {
     const done = data.log.filter(l => l.week === wk && l.status === "done").sort((a, b) => (b.day || "").localeCompare(a.day || ""));
-    body = doneBoxes(kids, done, "Done that week", false, today, weekAdjust(data.adjust, wk));
+    body = doneBoxes(kids, done, "Done that week", false, today, weekAdjust(data.adjust, wk), carriedIn(data, wk));
   }
   el.innerHTML = `<div class="card">${scores}${body}<p class="small muted" style="margin-top:18px">📅 Daily chores reset every day, 🔁 weekly chores every Monday, and 🔄 as-needed chores can be done again any time. 🔥 Do the same daily chore ${STREAK_DAYS} days in a row for a +${STREAK_BONUS * 100}% bonus.
     ${admin ? `Parents: tap ✏️ on a chore to change its name, points or how often, or to retire it. ` : ""}Running totals live in the
@@ -1923,20 +1926,29 @@ async function renderChores() {
 const doneOpen = new Set();
 // Point changes in a week that aren't chores: rewards bought in the Points Store, and bonus/minus points parents added.
 const weekAdjust = (adjust, wk) => { const end = ymd(addDays(parseYMD(wk), 6)); return (adjust || []).filter(a => a.date && a.date >= wk && a.date <= end); };
-function doneBoxes(kids, done, title, canUndo, today, adj = []) {
+// Points each boy had going into the week: every chore and adjustment before that Monday.
+function carriedIn(data, wk) {
+  const out = {};
+  data.log.forEach(l => { if (l.status === "done" && l.kid && (l.day || l.week) < wk) out[l.kid] = (out[l.kid] || 0) + l.points; });
+  (data.adjust || []).forEach(a => { if (a.date && a.date < wk) out[a.kid] = (out[a.kid] || 0) + a.points; });
+  return out;
+}
+function doneBoxes(kids, done, title, canUndo, today, adj = [], carried = {}) {
   return `<div class="chore-sec"><h3>✅ ${title}</h3><div class="doneboxes">${kids.map(k => {
     const mine = done.filter(l => l.kid.toLowerCase() === k.name.toLowerCase()), pts = mine.reduce((s, l) => s + l.points, 0);
     const moves = adj.filter(a => a.kid.toLowerCase() === k.name.toLowerCase()), spent = -moves.filter(a => a.points < 0).reduce((s, a) => s + a.points, 0),
           bonus = moves.filter(a => a.points > 0).reduce((s, a) => s + a.points, 0);
     const label = a => { const m = String(a.note || "").match(/Points Store:\s*(.*?)\s*\(#[^)]*\)\s*$/); return m ? `🛍️ ${m[1]}` : a.points < 0 ? `➖ ${a.note || "Points taken off"}` : `🎁 ${a.note || "Bonus points"}`; };
+    const carry = Object.entries(carried).reduce((s, [n, v]) => n.toLowerCase() === k.name.toLowerCase() ? s + v : s, 0);
+    const carryRow = `<li class="dlcarry"><span class="dlchk">↪</span><span class="dln">Carried over from earlier weeks</span><span class="dlp">${carry}</span>${canUndo ? `<span class="dlpad"></span>` : ""}</li>`;
     const moveRows = moves.map(a => `<li class="${a.points < 0 ? "dlspent" : "dlbonus"}"><span class="dlchk">${a.points < 0 ? "−" : "+"}</span><span class="dln">${esc(label(a))}</span>
         <span class="dld">${a.date === today ? "Today" : fmt(parseYMD(a.date), { weekday: "short" })}</span><span class="dlp">${a.points > 0 ? "+" : ""}${a.points}</span>${canUndo ? `<span class="dlpad"></span>` : ""}</li>`).join("");
     return `<details class="donebox" style="--c:${k.color}" data-kid="${esc(k.name)}" ${doneOpen.has(k.name) ? "open" : ""}>
-      <summary><span class="avatar">${avatarInner(k.name)}</span><span class="dbname"><b>${esc(k.name)}</b><small>${mine.length} chore${mine.length === 1 ? "" : "s"} · +${pts + bonus} pts${spent ? ` · <span class="dbspent">🛍️ −${spent}</span>` : ""}</small></span><span class="dbchev">▸</span></summary>
-      ${mine.length || moves.length ? `<ul class="donelist">${moveRows}${mine.map(l => `<li data-chore="${esc(l.name)}" data-row="${l.row}"><span class="dlchk">✓</span><span class="dln">${esc(l.name)}</span>
+      <summary><span class="avatar">${avatarInner(k.name)}</span><span class="dbname"><b>${esc(k.name)}</b><small>↪ ${carry} carried over · ${mine.length} chore${mine.length === 1 ? "" : "s"} · +${pts + bonus} pts${spent ? ` · <span class="dbspent">🛍️ −${spent}</span>` : ""}</small></span><span class="dbchev">▸</span></summary>
+      ${`<ul class="donelist">${carryRow}${moveRows}${mine.map(l => `<li data-chore="${esc(l.name)}" data-row="${l.row}"><span class="dlchk">✓</span><span class="dln">${esc(l.name)}</span>
         ${l.day ? `<span class="dld">${l.day === today ? "Today" : fmt(parseYMD(l.day), { weekday: "short" })}</span>` : ""}${l.bonus ? `<span class="dlb" title="Streak bonus">🔥+${l.bonus}</span>` : ""}
-        <span class="dlp">${l.points}</span>${canUndo ? `<button class="dlundo" data-act="chore-undo" title="Undo">↩</button>` : ""}</li>`).join("")}</ul>`
-        : `<p class="empty small" style="margin:6px 12px 10px">Nothing yet.</p>`}</details>`; }).join("")}</div></div>`;
+        <span class="dlp">${l.points}</span>${canUndo ? `<button class="dlundo" data-act="chore-undo" title="Undo">↩</button>` : ""}</li>`).join("")}
+        ${mine.length || moves.length ? "" : `<li class="dlnone"><span class="dln">No chores yet this week.</span></li>`}</ul>`}</details>`; }).join("")}</div></div>`;
 }
 document.addEventListener("toggle", ev => { const d = ev.target; if (d.classList && d.classList.contains("donebox")) d.open ? doneOpen.add(d.dataset.kid) : doneOpen.delete(d.dataset.kid); }, true);
 async function choreAction(btn, kid, status) {
