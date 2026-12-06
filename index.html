@@ -327,6 +327,13 @@ details.sub > summary{cursor:pointer;padding:14px 16px;font-weight:800;font-size
 .donelist li.dlcarry .dln,.donelist li.dlcarry .dlchk{color:var(--ink);font-weight:700}
 .donelist li.dlnone .dln{font-style:italic}
 .donelist .dlundo{border:1px solid var(--line);background:var(--card);border-radius:8px;width:28px;height:24px;cursor:pointer;color:var(--muted);padding:0;font-size:.8rem}
+.starrain{position:fixed;inset:0;pointer-events:none;z-index:9998;overflow:hidden}
+.starrain span{position:absolute;top:0;line-height:1;text-shadow:0 0 8px rgba(255,200,40,.7);will-change:transform}
+.starbanner{position:fixed;top:22px;left:50%;z-index:9999;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:2px;
+  padding:12px 26px;border-radius:999px;background:linear-gradient(180deg,#ffe066,#ffb703);color:#4a2c00;box-shadow:0 8px 28px rgba(160,100,0,.35);
+  border:3px solid #fff6cc;text-align:center;max-width:calc(100vw - 32px)}
+.starbanner b{font-family:var(--font-head);font-size:1.7rem;line-height:1.1}
+.starbanner span{font-weight:800;font-size:.9rem}
 .chore.done{opacity:.85;background:color-mix(in srgb,var(--c) 8%,var(--card))}
 .chore.done .info b{text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--c) 70%,transparent)}
 .kidbtn{border:2px solid var(--c);background:color-mix(in srgb,var(--c) 14%,var(--card));color:var(--ink);font-weight:800;border-radius:999px;padding:7px 12px;cursor:pointer;font-size:.86rem}
@@ -1855,6 +1862,7 @@ async function setChore(choreName, kid, status) {
     { method: "PUT", body: JSON.stringify({ values: [row] }) });
   else await choresApi("/values/" + encodeURIComponent(tabRange(t.choreLogTab, "A:H")) + ":append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS",
     { method: "POST", body: JSON.stringify({ values: [row] }) });
+  return { pts, bonus, kid: who };
 }
 async function undoChoreRow(row, name) {
   const t = CONFIG.choresSheet;
@@ -1969,10 +1977,42 @@ function doneBoxes(kids, done, title, canUndo, today, adj = [], carried = {}) {
         ${mine.length || moves.length ? "" : `<li class="dlnone"><span class="dln">No chores yet this week.</span></li>`}</ul>`}</details>`; }).join("")}</div></div>`;
 }
 document.addEventListener("toggle", ev => { const d = ev.target; if (d.classList && d.classList.contains("donebox")) d.open ? doneOpen.add(d.dataset.kid) : doneOpen.delete(d.dataset.kid); }, true);
+/* ---------- Star rain: when a chore is done, reward points rain down from the top of the page as stars.
+   More points = more stars; a streak bonus adds big golden stars. ---------- */
+function starRain(pts, bonus = 0, kid = "") {
+  pts = Math.max(0, Math.round(Number(pts) || 0));
+  const layer = document.createElement("div"); layer.className = "starrain"; layer.setAttribute("aria-hidden", "true");
+  const banner = document.createElement("div"); banner.className = "starbanner"; banner.setAttribute("role", "status");
+  banner.innerHTML = `<b>+${pts} point${pts === 1 ? "" : "s"}!</b>${kid ? `<span>Way to go, ${esc(kid)}!</span>` : ""}${bonus ? `<span>🔥 includes +${bonus} streak bonus</span>` : ""}`;
+  document.body.append(layer, banner);
+  const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const n = calm ? 0 : Math.min(140, Math.max(24, pts * 6)), glyphs = ["⭐", "🌟", "★", "✦"], golds = ["#ffd23f", "#ffb703", "#ffe680", "#fff3b0"];
+  let longest = 0;
+  for (let i = 0; i < n; i++) {
+    const st = document.createElement("span"), big = bonus && i % 5 === 0;
+    st.textContent = big ? "🌟" : glyphs[i % glyphs.length];
+    const size = big ? 44 + Math.random() * 18 : 16 + Math.random() * 24, dur = 2200 + Math.random() * 1800, delay = Math.random() * 1400, sway = (Math.random() - .5) * 160;
+    st.style.cssText = `left:${Math.random() * 100}vw;font-size:${size}px;color:${golds[i % golds.length]}`;
+    layer.appendChild(st);
+    st.animate([{ transform: "translate(0,-12vh) rotate(0deg)", opacity: 1 },
+                { transform: `translate(${sway / 2}px,50vh) rotate(${180 + Math.random() * 180}deg)`, opacity: 1, offset: .55 },
+                { transform: `translate(${sway}px,108vh) rotate(${360 + Math.random() * 360}deg)`, opacity: .2 }],
+      { duration: dur, delay, easing: "cubic-bezier(.35,.05,.6,1)", fill: "both" });
+    longest = Math.max(longest, dur + delay);
+  }
+  banner.animate([{ transform: "translate(-50%,-30px) scale(.6)", opacity: 0 }, { transform: "translate(-50%,0) scale(1.08)", opacity: 1, offset: .12 },
+                  { transform: "translate(-50%,0) scale(1)", opacity: 1, offset: .2 }, { transform: "translate(-50%,0) scale(1)", opacity: 1, offset: .85 },
+                  { transform: "translate(-50%,-20px) scale(.95)", opacity: 0 }], { duration: 3200, easing: "ease-out", fill: "both" });
+  setTimeout(() => { layer.remove(); banner.remove(); }, Math.max(longest, 3200) + 100);
+}
 async function choreAction(btn, kid, status) {
   const card = btn.closest("[data-chore]"), name = card.dataset.chore, msg = $("#chMsg");
   (btn.closest(".chore") || card).querySelectorAll("button").forEach(b => b.disabled = true);
-  try { if (status === "undo") await undoChoreRow(Number(card.dataset.row), name); else await setChore(name, kid, status); await renderChores(); }
+  try {
+    if (status === "undo") await undoChoreRow(Number(card.dataset.row), name);
+    else { const r = await setChore(name, kid, status); if (status === "done" && r) starRain(r.pts, r.bonus, r.kid); }
+    await renderChores();
+  }
   catch (e) {
     if (e.auth) return setStatus("needs-signin", "Your Google sign-in expired. Sign in again.");
     await renderChores().catch(() => {});
@@ -2047,7 +2087,7 @@ async function openLateChore(presetDay) {
     add.disabled = true; err.style.color = ""; err.textContent = "Adding…";
     try {
       const r = await logPastChore(chore, who, day);
-      closeModal(); await renderChores().catch(() => {});
+      closeModal(); starRain(r.pts, r.bonus, who); await renderChores().catch(() => {});
       const msg = $("#chTopMsg"); clearTimeout(openLateChore.t); openLateChore.t = setTimeout(() => { msg.textContent = ""; }, 10000);
       if (msg) msg.textContent = `✓ Added "${chore}" for ${who} on ${fmt(parseYMD(day), { weekday: "long", month: "short", day: "numeric" })}: +${r.pts} pts${r.bonus ? ` (incl. 🔥 +${r.bonus} streak bonus)` : ""}.`;
     } catch (e) {
