@@ -586,7 +586,6 @@ footer{padding:24px 0 40px;color:var(--muted);font-size:.84rem;text-align:center
 .install-hint img{width:44px;height:44px;border-radius:10px;flex:none}
 .install-hint b{display:block;font-family:var(--font-head)}
 .install-hint .ios-share{display:inline-block;vertical-align:-3px;width:16px;height:18px}
-.install-hint .ih-btn{margin-top:6px;background:var(--accent);color:#fff;border:0;border-radius:999px;padding:7px 14px;font-weight:800;cursor:pointer}
 .install-hint .ih-x{position:absolute;top:6px;right:8px;border:0;background:none;font-size:1.4rem;line-height:1;color:var(--muted);cursor:pointer;padding:6px}
 </style>
 </head>
@@ -3448,15 +3447,7 @@ boot();
   if (isIOS) {
     // iPhone/iPad: Safari has no install prompt, so explain the two taps.
     setTimeout(() => show('<b>Get the FAM app</b>Tap ' + shareIcon + ' Share, then <b style="display:inline">Add to Home Screen</b>.'), 2500);
-  } else {
-    // Android/Chrome/Edge: use the browser's own install prompt.
-    window.addEventListener("beforeinstallprompt", (e) => {
-      e.preventDefault();
-      const el = show('<b>Get the FAM app</b>Put it on your home screen.<br><button class="ih-btn">Install</button>');
-      el.querySelector(".ih-btn").onclick = async () => { el.remove(); e.prompt(); try { await e.userChoice; } catch {} };
-    });
   }
-  window.addEventListener("appinstalled", () => { document.querySelector(".install-hint")?.remove(); try { localStorage.setItem(KEY, "1"); } catch {} });
 })();
 </script>
 </body>
