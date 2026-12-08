@@ -57,7 +57,8 @@ header.top{
 }
 .top .wrap{display:flex;align-items:center;gap:14px;min-height:68px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);min-width:0}
-.brand .logo{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;
+.brand .logo img{width:100%;height:100%;display:block}
+.brand .logo{overflow:hidden;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;
   background:var(--accent);color:#fff;font-size:20px;flex:none}
 .brand b{font-family:var(--font-head);font-size:1.3rem;white-space:nowrap;line-height:1.2}
 .brand b .pre{color:var(--accent)}
@@ -586,6 +587,8 @@ footer{padding:24px 0 40px;color:var(--muted);font-size:.84rem;text-align:center
 .install-hint img{width:44px;height:44px;border-radius:10px;flex:none}
 .install-hint b{display:block;font-family:var(--font-head)}
 .install-hint .ios-share{display:inline-block;vertical-align:-3px;width:16px;height:18px}
+.install-hint .ih-steps{margin:4px 0 0;padding-left:1.2em}
+.install-hint .ih-steps li{margin:2px 0}
 .install-hint .ih-x{position:absolute;top:6px;right:8px;border:0;background:none;font-size:1.4rem;line-height:1;color:var(--muted);cursor:pointer;padding:6px}
 </style>
 </head>
@@ -597,7 +600,7 @@ footer{padding:24px 0 40px;color:var(--muted);font-size:.84rem;text-align:center
 <header class="top">
   <div class="wrap">
     <a class="brand" href="#home" aria-label="Family Command Center home">
-      <span class="logo" id="logoEmoji">🏡</span>
+      <span class="logo" id="logoEmoji"><img src="icons/icon-192.png" alt="" width="42" height="42"></span>
       <b><span class="pre">Our Family</span> Command Center</b>
     </a>
     <button class="share-btn" id="shareBtn" data-act="share" title="Share this site by text or email">📤 <span class="lbl">Share</span></button>
@@ -1022,7 +1025,6 @@ function applyTheme() {
   r.setProperty("--accent2", t.c.accent2); r.setProperty("--accent3", t.c.accent3 || t.c.accent2); r.setProperty("--ink", t.c.ink); r.setProperty("--hero-ink", t.c.ink);
   r.setProperty("--muted", t.c.muted); r.setProperty("--card", t.c.card); r.setProperty("--line", t.c.line);
   { const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = t.c.card; }
-  $("#logoEmoji").textContent = t.logo;
   const hour = now.getHours();
   const greet = hour < 5 ? "Good night" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   $("#heroKicker").textContent = `${t.kicker} · ${fmt(now, { weekday: "long", month: "long", day: "numeric" })}`;
@@ -3445,8 +3447,15 @@ boot();
     return el;
   }
   if (isIOS) {
-    // iPhone/iPad: Safari has no install prompt, so explain the two taps.
-    setTimeout(() => show('<b>Get the FAM app</b>Tap ' + shareIcon + ' Share, then <b style="display:inline">Add to Home Screen</b>.'), 2500);
+    // iPhone/iPad: Safari has no install prompt, so walk through the taps.
+    const inApp = /FBAN|FBAV|Instagram|Line\/|GSA\//.test(ua);
+    const steps = inApp
+      ? '<b>Get the FAM app</b>First open this page in <b style="display:inline">Safari</b>: tap ••• or the compass, then “Open in Safari”.'
+      : '<b>Get the FAM app</b><ol class="ih-steps">'
+        + '<li>Tap ' + shareIcon + ' <b style="display:inline">Share</b> in the browser bar at the very bottom of the screen (on some iPhones, tap <b style="display:inline">•••</b> first). Not the 📤 button on this page.</li>'
+        + '<li>Scroll down and tap <b style="display:inline">Add to Home Screen</b>.</li>'
+        + '<li>Tap <b style="display:inline">Add</b>.</li></ol>';
+    setTimeout(() => show(steps), 2500);
   }
 })();
 </script>
