@@ -1,7 +1,7 @@
 // Minimal service worker so the Family Command Center can be installed as an app.
 // Always tries the network first, so family members see the latest version;
 // falls back to the last saved copy of the page only when offline.
-const CACHE = "fam-v1";
+const CACHE = "fam-v2";
 const SHELL = ["./", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
