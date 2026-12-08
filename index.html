@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FAM">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/fam-apple-touch-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/fam-favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/fam-192.png">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -600,7 +600,7 @@ footer{padding:24px 0 40px;color:var(--muted);font-size:.84rem;text-align:center
 <header class="top">
   <div class="wrap">
     <a class="brand" href="#home" aria-label="Family Command Center home">
-      <span class="logo" id="logoEmoji"><img src="icons/icon-192.png" alt="" width="42" height="42"></span>
+      <span class="logo" id="logoEmoji"><img src="icons/fam-192.png" alt="" width="42" height="42"></span>
       <b><span class="pre">Our Family</span> Command Center</b>
     </a>
     <button class="share-btn" id="shareBtn" data-act="share" title="Copy this site's link">🔗 <span class="lbl">Copy link</span></button>
@@ -3429,7 +3429,7 @@ boot();
   function show(inner) {
     const el = document.createElement("div");
     el.className = "install-hint"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Add to Home Screen");
-    el.innerHTML = '<img src="icons/icon-192.png" alt=""><div>' + inner + '</div><button class="ih-x" aria-label="Dismiss">×</button>';
+    el.innerHTML = '<img src="icons/fam-192.png" alt=""><div>' + inner + '</div><button class="ih-x" aria-label="Dismiss">×</button>';
     el.querySelector(".ih-x").onclick = () => { el.remove(); try { localStorage.setItem(KEY, "1"); } catch {} };
     document.body.appendChild(el);
     return el;
