@@ -4,6 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Family Command Center</title>
+<!-- Home-screen app (PWA) -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#fffdf9">
+<meta name="application-name" content="FAM">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FAM">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -566,6 +577,17 @@ a.runtot:hover{background:color-mix(in srgb,var(--c) 20%,var(--card))}
 .tdsel{font:inherit;font-size:.95rem;font-weight:600;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink)}
 
 footer{padding:24px 0 40px;color:var(--muted);font-size:.84rem;text-align:center}
+
+/* ============================== INSTALL-AS-APP HINT */
+.install-hint{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;
+  max-width:520px;margin:0 auto;background:var(--card);color:var(--ink);border:1px solid var(--line);
+  border-radius:var(--radius);box-shadow:var(--shadow),0 12px 40px rgba(0,0,0,.18);padding:14px 44px 14px 14px;
+  display:flex;gap:12px;align-items:center;font-size:.95rem}
+.install-hint img{width:44px;height:44px;border-radius:10px;flex:none}
+.install-hint b{display:block;font-family:var(--font-head)}
+.install-hint .ios-share{display:inline-block;vertical-align:-3px;width:16px;height:18px}
+.install-hint .ih-btn{margin-top:6px;background:var(--accent);color:#fff;border:0;border-radius:999px;padding:7px 14px;font-weight:800;cursor:pointer}
+.install-hint .ih-x{position:absolute;top:6px;right:8px;border:0;background:none;font-size:1.4rem;line-height:1;color:var(--muted);cursor:pointer;padding:6px}
 </style>
 </head>
 <body>
@@ -1000,6 +1022,7 @@ function applyTheme() {
   r.setProperty("--bg1", t.c.bg1); r.setProperty("--bg2", t.c.bg2); r.setProperty("--accent", t.c.accent);
   r.setProperty("--accent2", t.c.accent2); r.setProperty("--accent3", t.c.accent3 || t.c.accent2); r.setProperty("--ink", t.c.ink); r.setProperty("--hero-ink", t.c.ink);
   r.setProperty("--muted", t.c.muted); r.setProperty("--card", t.c.card); r.setProperty("--line", t.c.line);
+  { const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = t.c.card; }
   $("#logoEmoji").textContent = t.logo;
   const hour = now.getHours();
   const greet = hour < 5 ? "Good night" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
@@ -3400,6 +3423,41 @@ loadWeather(); setInterval(loadWeather, 30 * 60e3);
 renderEmbeds();
 route();
 boot();
+</script>
+<script>
+/* ============================== HOME-SCREEN APP: service worker + install hint */
+(() => {
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  }
+  const KEY = "hfcc:installHintDismissed";
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  let dismissed = false; try { dismissed = !!localStorage.getItem(KEY); } catch {}
+  if (standalone || dismissed) return;
+  const ua = navigator.userAgent;
+  const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const shareIcon = '<svg class="ios-share" viewBox="0 0 16 18" aria-label="Share"><path d="M8 1v11M4.5 4.5 8 1l3.5 3.5M3 7H1.5v10h13V7H13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function show(inner) {
+    const el = document.createElement("div");
+    el.className = "install-hint"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Add to Home Screen");
+    el.innerHTML = '<img src="icons/icon-192.png" alt=""><div>' + inner + '</div><button class="ih-x" aria-label="Dismiss">×</button>';
+    el.querySelector(".ih-x").onclick = () => { el.remove(); try { localStorage.setItem(KEY, "1"); } catch {} };
+    document.body.appendChild(el);
+    return el;
+  }
+  if (isIOS) {
+    // iPhone/iPad: Safari has no install prompt, so explain the two taps.
+    setTimeout(() => show('<b>Get the FAM app</b>Tap ' + shareIcon + ' Share, then <b style="display:inline">Add to Home Screen</b>.'), 2500);
+  } else {
+    // Android/Chrome/Edge: use the browser's own install prompt.
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      const el = show('<b>Get the FAM app</b>Put it on your home screen.<br><button class="ih-btn">Install</button>');
+      el.querySelector(".ih-btn").onclick = async () => { el.remove(); e.prompt(); try { await e.userChoice; } catch {} };
+    });
+  }
+  window.addEventListener("appinstalled", () => { document.querySelector(".install-hint")?.remove(); try { localStorage.setItem(KEY, "1"); } catch {} });
+})();
 </script>
 </body>
 </html>
