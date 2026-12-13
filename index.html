@@ -837,6 +837,13 @@ const CONFIG = {
   /* Friendly names + filter categories for the calendars already on the
      Google account. Calendars not listed here still appear, named by
      their own Google title, so new subscriptions show up automatically. */
+  /* Calendars never shown anywhere on the site (they stay in Google Calendar). Use a calendar ID,
+     or a piece of its name or feed address. */
+  excludeCalendars: [
+    "7f0tk7jdbifko5sborcu4u6hk0v8um53@import.calendar.google.com",   // K-State Salina campus events (too many events)
+    "ksusalina.presence.io"
+  ],
+
   calendars: {
     "family08473414461836549106@group.calendar.google.com": { label: "Family", category: "Family Events" },
     "en.usa#holiday@group.v.calendar.google.com":          { label: "US Holidays", category: "Holidays" },
@@ -1355,12 +1362,17 @@ async function loadCalendars() {
     const own = (p.calendars || p.items || []).find(c => c.primary) ||
       (p.calendars || p.items || []).find(c => /@/.test(c.id) && !/calendar\.google\.com$/.test(c.id));
     state.account = own ? own.id : "";
-    return (p.calendars || p.items || []).map(c => describeCalendar(c.id, c.summary, c.primary || c.id === state.account));
+    return (p.calendars || p.items || []).filter(c => !isExcluded(c)).map(c => describeCalendar(c.id, c.summary, c.primary || c.id === state.account));
   }
   const p = await gapi("users/me/calendarList", { minAccessRole: "reader", maxResults: 250 });
   const own = (p.items || []).find(c => c.primary);
   state.account = own ? own.id : "";
-  return (p.items || []).filter(c => !c.hidden).map(c => describeCalendar(c.id, c.summaryOverride || c.summary, c.primary));
+  return (p.items || []).filter(c => !c.hidden && !isExcluded(c)).map(c => describeCalendar(c.id, c.summaryOverride || c.summary, c.primary));
+}
+/* Calendars kept off the site entirely (CONFIG.excludeCalendars): matched by ID, or by text in the calendar's name/feed address. */
+function isExcluded(c) {
+  const name = String(c.summaryOverride || c.summary || "").toLowerCase();
+  return (CONFIG.excludeCalendars || []).some(x => c.id === x || (x && !x.includes("@") && name.includes(x.toLowerCase())));
 }
 
 function monthKey(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; }
