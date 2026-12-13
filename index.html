@@ -1202,7 +1202,58 @@ const CAL_SCOPE = "https://www.googleapis.com/auth/calendar.readonly";
 const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 const CAL_WRITE_SCOPE = "https://www.googleapis.com/auth/calendar.events";   // lets the site add events to the Family calendar
 state.profile = store.get("profile", null);   // { name, email } of the Google account used on this device
+/* ---------- Sign-in for the iPhone home-screen app ----------
+   In the home-screen app, Google's pop-up sign-in opens outside the app and can't hand the sign-in
+   back, so Google looks like it accepted you but the app still says "Sign in". There the app goes
+   to Google's own sign-in page and comes back instead, and quietly renews the sign-in when the
+   hour-long Google sign-in runs out. This needs the site's address listed under
+   "Authorized redirect URIs" on the OAuth client in Google Cloud. */
+const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, "");
+function redirectSignIn({ prompt = "", hint = "" } = {}) {
+  const st = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  store.set("oauthState", st);
+  const p = new URLSearchParams({ client_id: CONFIG.googleClientId, redirect_uri: redirectUri(), response_type: "token",
+    scope: "openid email profile " + CAL_SCOPE + " " + CAL_WRITE_SCOPE + " " + SHEETS_SCOPE, include_granted_scopes: "true", state: st });
+  if (prompt) p.set("prompt", prompt);
+  if (hint) p.set("login_hint", hint);
+  location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + p);
+}
+function readOAuthReturn() {   // Google's answer comes back in the address after "#"
+  const h = (location.hash || "").slice(1);
+  if (!/(^|&)(access_token|error)=/.test(h)) return null;
+  const q = Object.fromEntries(new URLSearchParams(h));
+  const ok = q.state && q.state === store.get("oauthState", null);
+  store.set("oauthState", null);
+  return ok ? q : null;
+}
+const canSilentRenew = () => MODE === "google" && CONFIG.googleClientId && isStandalone() && !tokenValid() &&
+  store.get("signedIn", false) && state.profile && state.profile.email && Date.now() - store.get("silentTry", 0) > 5 * 60e3;
+function silentRenew() {
+  store.set("silentTry", Date.now());
+  redirectSignIn({ prompt: "none", hint: state.profile.email });
+}
+/* Shared by the pop-up and the full-page sign-in. r = { access_token, expires_in, scope } */
+async function finishSignIn(r) {
+  if (!String(r.scope || "").split(/\s+/).includes(CAL_SCOPE)) {
+    setStatus("needs-signin", "Google sign-in worked, but calendar access wasn't allowed. Sign in again and check the box to let the site see your calendars.");
+    return;
+  }
+  gToken = { t: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000, scope: r.scope || "" };
+  store.set("gtoken", gToken); store.set("signedIn", true);
+  let u = {};
+  try { u = await (await fetch("https://www.googleapis.com/oauth2/v3/userinfo", { headers: { Authorization: "Bearer " + gToken.t } })).json(); } catch {}
+  if (!u.email || !isAllowed(u.email)) return rejectAccount(u.email);
+  state.profile = { name: u.given_name || u.name || nameFromEmail(u.email), email: u.email };
+  store.set("profile", state.profile);
+  if (pendingAdd) { const d = pendingAdd; pendingAdd = null; boot().then(() => openAddEvent(d)); return; }
+  boot();
+}
 async function signIn({ switchAccount = false, consent = false } = {}) {
+  if (MODE === "google" && isStandalone()) {
+    const remembered = state.profile && state.profile.email;
+    return redirectSignIn({ prompt: switchAccount || !remembered ? "select_account" : consent ? "consent" : "", hint: switchAccount ? "" : remembered || "" });
+  }
   await loadGis();
   if (!tokenClient) {
     tokenClient = google.accounts.oauth2.initTokenClient({
@@ -1210,19 +1261,7 @@ async function signIn({ switchAccount = false, consent = false } = {}) {
       scope: "openid email profile " + CAL_SCOPE + " " + CAL_WRITE_SCOPE + " " + SHEETS_SCOPE,
       callback: async r => {
         if (r.error) { setStatus("needs-signin", "Google sign-in didn't finish. Try again."); return; }
-        if (!google.accounts.oauth2.hasGrantedAllScopes(r, CAL_SCOPE)) {
-          setStatus("needs-signin", "Google sign-in worked, but calendar access wasn't allowed. Sign in again and check the box to let the site see your calendars.");
-          return;
-        }
-        gToken = { t: r.access_token, exp: Date.now() + (r.expires_in || 3600) * 1000, scope: r.scope || "" };
-        store.set("gtoken", gToken); store.set("signedIn", true);
-        let u = {};
-        try { u = await (await fetch("https://www.googleapis.com/oauth2/v3/userinfo", { headers: { Authorization: "Bearer " + gToken.t } })).json(); } catch {}
-        if (!u.email || !isAllowed(u.email)) return rejectAccount(u.email);
-        state.profile = { name: u.given_name || u.name || nameFromEmail(u.email), email: u.email };
-        store.set("profile", state.profile);
-        if (pendingAdd) { const d = pendingAdd; pendingAdd = null; boot().then(() => openAddEvent(d)); return; }
-        boot();
+        finishSignIn(r);
       }
     });
   }
@@ -3436,6 +3475,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal()
 /* ---------- go ---------- */
 renderNavAvatars();
 { const c = store.get("bgPhoto", null); if (c && c.src) applyBackground(c.src, c.crop); }   // show the last family photo right away
+const oauthReturn = MODE === "google" ? readOAuthReturn() : null;   // read Google's answer before the address is cleaned up
 // Always open on Home: a link or bookmark that ends in #calendar, #chores, etc. still starts on Home.
 if (location.hash) { try { history.replaceState(null, "", location.pathname + location.search); } catch { location.hash = ""; } }
 applyTheme();
@@ -3444,7 +3484,15 @@ setInterval(applyTheme, 30 * 60e3); setInterval(refreshBackground, 60 * 60e3);
 loadWeather(); setInterval(loadWeather, 30 * 60e3);
 renderEmbeds();
 route();
-boot();
+if (oauthReturn && oauthReturn.access_token) finishSignIn(oauthReturn).catch(e => setStatus("error", e.message));
+else if (oauthReturn && oauthReturn.error) {
+  const quiet = Date.now() - store.get("silentTry", 0) < 5 * 60e3;
+  setStatus("needs-signin", quiet ? "Your Google sign-in ran out. Tap Sign in to continue." : "Google sign-in didn't finish. Try again.");
+}
+else if (canSilentRenew()) silentRenew();
+else boot();
+// When the home-screen app comes back from the background after the sign-in ran out, renew it quietly.
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && canSilentRenew()) silentRenew(); });
 </script>
 <script>
 /* ============================== HOME-SCREEN APP: service worker + install hint */
