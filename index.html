@@ -2378,10 +2378,18 @@ const putRow = (range, row) => xmasApi("/values/" + encodeURIComponent(range) + 
 const clearRow = range => xmasApi("/values:batchClear", { method: "POST", body: JSON.stringify({ ranges: [range] }) });
 const findWish = (d, id) => { const w = d.wishes.find(x => x.id === id); if (!w) throw new Error("That wish isn't on the list anymore."); return w; };
 const claimOf = (d, id) => d.claims.find(c => c.wish === id && c.status !== "removed");
+/* Google's ":append" guesses where the table starts, and blank rows (left behind when a wish is removed)
+   make it guess wrong and write the new row several columns to the right, where the site never sees it.
+   So new rows go to an exact row instead: the first fully empty row below the header. */
+async function freeRow(rangeFn) {
+  const j = await xmasApi("/values/" + encodeURIComponent(rangeFn("A2:Z")));
+  const rows = j.values || [];
+  const gap = rows.findIndex(r => !r.some(v => String(v ?? "").trim()));
+  return (gap >= 0 ? gap : rows.length) + 2;
+}
 async function wishAdd(who, raw) {
-  const x = xmasItem(raw);
-  await xmasApi("/values/" + encodeURIComponent(wishRange("A:G")) + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
-    { method: "POST", body: JSON.stringify({ values: [[newId(), who, x.label, x.url, x.top ? "Yes" : "", xmasMe(), nowStamp()]] }) });
+  const x = xmasItem(raw), n = await freeRow(wishRange);
+  await putRow(wishRange(`A${n}:G${n}`), [newId(), who, x.label, x.url, x.top ? "Yes" : "", xmasMe(), nowStamp()]);
 }
 async function wishSave(d, id, ch) {   // ch: { text, url, top }
   const w = findWish(d, id), next = { ...w, ...ch };
@@ -2400,8 +2408,8 @@ async function wishClaim(d, id) {
   const w = findWish(d, id), c = claimOf(d, id);
   if (c) throw new Error(`${c.by} already took this one.`);
   if (w.who.toLowerCase() === xmasMe().toLowerCase()) throw new Error("That's your own wish!");
-  await xmasApi("/values/" + encodeURIComponent(trackRange("A:H")) + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
-    { method: "POST", body: JSON.stringify({ values: [[w.id, w.who, wishText(w), xmasMe(), ymd(new Date()), "Taken", "", ""]] }) });
+  const n = await freeRow(trackRange);
+  await putRow(trackRange(`A${n}:H${n}`), [w.id, w.who, wishText(w), xmasMe(), ymd(new Date()), "Taken", "", ""]);
 }
 async function wishUnclaim(d, id, trackRow) {
   const c = trackRow ? d.claims.find(x => x.row === trackRow) : claimOf(d, id); if (!c) return;
