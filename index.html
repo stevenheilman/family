@@ -811,6 +811,17 @@ footer{padding:24px 0 40px;color:var(--muted);font-size:.84rem;text-align:center
    CONFIGURATION — the only part of this file that ever needs editing.
    ===================================================================== */
 const CONFIG = {
+  /* "What's new" pop-up: everyone sees it once, the next time they sign in.
+     To announce a new update, change the version (any new text, e.g. today's date) and the notes. */
+  whatsNew: {
+    version: "2026-12-12",
+    title: "🎄 The Christmas list is fixed!",
+    notes: [
+      "New wishes now show up on the list right away. Before, some were saved in the wrong spot and never appeared.",
+      "Wishes added in the last few days have been put back on everyone's lists.",
+      "If you added a wish and didn't see it, check again before adding it a second time."
+    ]
+  },
   location: { name: "Home", lat: 30.5, lon: -97.8 },
   timeZone: "America/Chicago",
 
@@ -1375,7 +1386,7 @@ async function boot() {
     renderAccount();
     if (!state.calendars.length) return setStatus("error", "No calendars were found on this Google account.");
     if (MODE === "google") await loadHiddenEvents();
-    state.status = "ready"; renderAll(); refreshBackground(); refreshAvatars();
+    state.status = "ready"; renderAll(); refreshBackground(); refreshAvatars(); showWhatsNew();
   } catch (e) {
     if (e && e.auth) return setStatus("needs-signin", "Your Google sign-in expired. Sign in again to refresh the calendar.");
     setStatus("error", MODE === "claude" ? mcpErrorText(e) : (e.message || "Couldn't load Google Calendar."));
@@ -2694,6 +2705,20 @@ function openEvent(key) {
     ${hidRow}
     `;
   $("#modalBg").classList.add("open"); m.querySelector(".close").focus();
+}
+/* "What's new" pop-up: shown once per device per update, after sign-in. */
+function showWhatsNew() {
+  const w = CONFIG.whatsNew;
+  if (!w || !w.version || store.get("seenRelease", null) === w.version) return;
+  if ($("#modalBg").classList.contains("open")) return;   // never cover a pop-up someone is using
+  store.set("seenRelease", w.version);
+  const m = $("#modal"); m.style.setProperty("--c", "var(--accent)");
+  m.innerHTML = `<button class="close" aria-label="Close" data-act="close">×</button>
+    <span class="tag" style="--c:var(--accent)">✨ New update</span>
+    <h3 id="mTitle" style="margin-top:10px">${esc(w.title || "What's new")}</h3>
+    <ul style="margin:12px 0 0;padding-left:20px;display:grid;gap:8px">${(w.notes || []).map(n => `<li>${esc(n)}</li>`).join("")}</ul>
+    <div class="row" style="margin-top:18px"><button class="btn sm" data-act="close">Got it</button></div>`;
+  $("#modalBg").classList.add("open"); m.querySelector(".btn").focus();
 }
 function closeModal() { $("#modalBg").classList.remove("open"); delete $("#modal").dataset.openEv; modalSeq++; pendingAdd = null; }
 /* Start a fresh pop-up: forget which event was open and invalidate any pop-up still loading in the background. */
