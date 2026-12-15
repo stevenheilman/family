@@ -1444,8 +1444,18 @@ setInterval(() => { if (!document.hidden) reloadEmbeds(); }, 10 * 60e3);
 let hiddenAt = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
-  if (hiddenAt && Date.now() - hiddenAt > 60e3) { reloadEmbeds(); refresh(); }
+  if (hiddenAt && Date.now() - hiddenAt > 60e3) { jumpToTodayIfNewDay(); reloadEmbeds(); refresh(); }
 });
+// The home-screen app can sit in the background for days. When it comes back on
+// a new day, move the week and month views to today instead of where they were left.
+let shownDay = startOfDay(new Date()).getTime();
+function jumpToTodayIfNewDay() {
+  const today = startOfDay(new Date());
+  if (today.getTime() === shownDay) return;
+  shownDay = today.getTime();
+  weekStart = startOfWeek(today);
+  selectedDay = today; monthCursor = new Date(today.getFullYear(), today.getMonth(), 1);
+}
 
 /* =====================================================================
    RENDERING
@@ -3369,6 +3379,9 @@ function renderCurrent() {
 function renderAll() { renderAccount(); renderCurrent(); }
 function route() {
   const p = current();
+  jumpToTodayIfNewDay();
+  // Opening WAG from the menu always starts on this week (Prev/Next still move around).
+  if (p === "week") weekStart = startOfWeek(new Date());
   document.querySelectorAll("section.page").forEach(s => s.classList.toggle("active", s.id === "page-" + p));
   document.querySelectorAll("nav.tabs a").forEach(a => { if (a.getAttribute("href") === "#" + p) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   document.body.classList.toggle("xmas", p === "christmas");
