@@ -832,7 +832,7 @@ const CONFIG = {
   /* Hosted site only: the family Google accounts allowed to use the site. Anyone else who
      signs in is asked to switch to their family account. (Google's test-user list and file
      sharing are what actually protect the data; this just avoids confusing errors.) */
-  allowedAccounts: ["steven.heilman2.0@gmail.com", "tinarheilman@gmail.com", "graham.cv.heilman@gmail.com", "holden.p.heilman@gmail.com"],
+  allowedAccounts: ["steven.heilman2.0@gmail.com", "steven.heilman1@gmail.com", "tinarheilman@gmail.com", "graham.cv.heilman@gmail.com", "holden.p.heilman@gmail.com"],
 
   /* Friendly names + filter categories for the calendars already on the
      Google account. Calendars not listed here still appear, named by
@@ -1304,7 +1304,9 @@ function renderAccount() {
     info = `<span>✅ Connected to Google as <b>${esc(email || "your account")}</b></span>
       <button data-act="switch">Switch account</button><button data-act="signout">Sign out</button>`;
   } else {
-    info = `<span>Not connected to Google</span><button data-act="signin">Sign in${p && p.email ? " as " + esc(p.email) : ""}</button>` +
+    const rejected = state.status === "needs-signin" && /isn't one of the family accounts|couldn't confirm which Google account/.test(state.statusMsg || "");
+    info = rejected ? `<span class="warn">⚠️ ${esc(state.statusMsg.split(". Please")[0])}.</span>` : "";
+    info += `<span>Not connected to Google</span><button data-act="signin">Sign in${p && p.email ? " as " + esc(p.email) : ""}</button>` +
       (p && p.email ? `<button data-act="switch">Use another account</button>` : "");
   }
   if (noFamily) info = `<span class="warn">⚠️ This Google account can't see the Family calendar.</span>` + info;
