@@ -837,6 +837,16 @@ const CONFIG = {
   /* Friendly names + filter categories for the calendars already on the
      Google account. Calendars not listed here still appear, named by
      their own Google title, so new subscriptions show up automatically. */
+  /* Private calendar relay (relay/worker.js on Cloudflare). When set, the linked
+     iCal feeds (troop, teams, schools) load for every family member straight from
+     their source, instead of only for the Google account that subscribed to them.
+     Leave "" to turn it off. */
+  feedRelay: "",
+  /* Shown as a button on events from these calendar categories. */
+  categoryLinks: {
+    "Scouts": { label: "⚜️ Open on the Troop 271 website ↗", url: "https://www.troopwebhost.org/Troop271CedarPark/" }
+  },
+
   calendars: {
     "family08473414461836549106@group.calendar.google.com": { label: "Family", category: "Family Events" },
     "en.usa#holiday@group.v.calendar.google.com":          { label: "US Holidays", category: "Holidays" },
@@ -1345,7 +1355,7 @@ function normalize(raw, cal) {
   let end = raw.end ? (raw.end.date ? parseYMD(raw.end.date) : new Date(raw.end.dateTime)) : null;
   if (!end || end <= start) end = allDay ? addDays(start, 1) : new Date(start.getTime() + 1);
   return { key: cal.id + "|" + raw.id, id: raw.id, series: raw.recurringEventId ? cal.id + "|" + raw.recurringEventId : "", cal, title: raw.summary || "(No title)", start, end, allDay,
-           location: raw.location || "", description: cleanDesc(raw.description), link: raw.htmlLink || "" };
+           location: raw.location || "", description: cleanDesc(raw.description), link: raw.htmlLink || "", sourceUrl: raw.sourceUrl || "" };
 }
 function setStatus(s, msg = "") { state.status = s; state.statusMsg = msg; renderAll(); }
 
@@ -1360,8 +1370,143 @@ async function loadCalendars() {
   const p = await gapi("users/me/calendarList", { minAccessRole: "reader", maxResults: 250 });
   const own = (p.items || []).find(c => c.primary);
   state.account = own ? own.id : "";
-  return (p.items || []).filter(c => !c.hidden).map(c => describeCalendar(c.id, c.summaryOverride || c.summary, c.primary));
+  const cals = (p.items || []).filter(c => !c.hidden).map(c => describeCalendar(c.id, c.summaryOverride || c.summary, c.primary));
+  // Linked iCal feeds from the family relay: everyone gets them, read fresh from the source.
+  const feeds = await relayFeeds();
+  feeds.forEach(f => {
+    const have = cals.find(c => c.id === f.id);
+    if (have) { have.relay = true; have.inGoogle = true; }
+    else cals.push({ ...describeCalendar(f.id, f.name, false), relay: true });
+  });
+  return cals;
 }
+
+/* ---------- family calendar relay (linked iCal feeds) ---------- */
+let icsCache = new Map();
+async function relayFetch(path) {
+  const r = await fetch(CONFIG.feedRelay.replace(/\/$/, "") + path, { headers: { Authorization: "Bearer " + gToken.t } });
+  if (!r.ok) throw new Error("Calendar relay error " + r.status);
+  return r;
+}
+async function relayFeeds() {
+  if (!CONFIG.feedRelay || MODE !== "google" || !gToken) return [];
+  try { return (await (await relayFetch("/feeds")).json()).feeds || []; }
+  catch (e) { console.warn("Calendar relay unavailable; using Google's copies.", e); return []; }
+}
+function relayIcs(id) {
+  if (!icsCache.has(id)) {
+    const p = relayFetch("/feed?id=" + encodeURIComponent(id)).then(r => r.text()).then(parseIcs);
+    p.catch(() => icsCache.delete(id));
+    icsCache.set(id, p);
+  }
+  return icsCache.get(id);
+}
+async function relayEvents(c, start, end) {
+  try {
+    const all = await relayIcs(c.id);
+    return all.filter(e => {
+      const s = e.start.date ? parseYMD(e.start.date) : new Date(e.start.dateTime);
+      const f = e.end.date ? parseYMD(e.end.date) : new Date(e.end.dateTime);
+      return s < end && (f > start || +f === +s && s >= start);
+    });
+  } catch (err) {
+    // Relay down: fall back to Google's copy when this account has one.
+    if (!c.inGoogle) throw err;
+    return googleEvents(c.id, start, end);
+  }
+}
+/* Minimal iCalendar reader: events with times, all-day dates, durations and simple repeats.
+   Returns events shaped like Google Calendar's, with Google's own ids for imported events,
+   so "hide this event" choices carry over. */
+function parseIcs(text) {
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };   // keeps the clock time
+  const lines = text.replace(/\r\n?/g, "\n").replace(/\n[ \t]/g, "").split("\n");
+  const unesc = v => v.replace(/\\n/gi, "\n").replace(/\\([,;\\])/g, "$1");
+  const b32 = str => {   // Google's id for an imported event: "_" + base32hex(UID)
+    const bytes = new TextEncoder().encode(str), A = "0123456789abcdefghijklmnopqrstuv";
+    let bits = 0, val = 0, out = "";
+    for (const b of bytes) { val = (val << 8) | b; bits += 8; while (bits >= 5) { out += A[(val >>> (bits - 5)) & 31]; bits -= 5; } }
+    if (bits > 0) out += A[(val << (5 - bits)) & 31];
+    return "_" + out;
+  };
+  const when = (params, v) => {
+    if (/VALUE=DATE(?!-)/i.test(params) || /^\d{8}$/.test(v)) return { date: `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}` };
+    const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z?)$/.exec(v); if (!m) return null;
+    const d = m[7] ? new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)))
+                   : new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0));   // local / TZID times: the family's own time zone
+    return { dateTime: d.toISOString() };
+  };
+  const dur = v => {
+    const m = /^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(v); if (!m) return null;
+    return { days: (+m[2] || 0) * 7 + (+m[3] || 0), ms: ((+m[4] || 0) * 3600 + (+m[5] || 0) * 60 + (+m[6] || 0)) * 1000 };
+  };
+  const out = []; let ev = null;
+  for (const line of lines) {
+    if (line === "BEGIN:VEVENT") { ev = { exdates: new Set() }; continue; }
+    if (line === "END:VEVENT") { if (ev && ev.start) expand(ev); ev = null; continue; }
+    if (!ev) continue;
+    const i = line.indexOf(":"); if (i < 0) continue;
+    const head = line.slice(0, i), v = line.slice(i + 1), name = head.split(";")[0].toUpperCase(), params = head.slice(name.length);
+    if (name === "UID") ev.uid = v.trim();
+    else if (name === "SUMMARY") ev.summary = unesc(v);
+    else if (name === "LOCATION") ev.location = unesc(v);
+    else if (name === "DESCRIPTION") ev.description = unesc(v);
+    else if (name === "URL") ev.url = v.trim();
+    else if (name === "STATUS") ev.status = v.trim().toLowerCase();
+    else if (name === "DTSTART") ev.start = when(params, v.trim());
+    else if (name === "DTEND") ev.end = when(params, v.trim());
+    else if (name === "DURATION") ev.duration = dur(v.trim());
+    else if (name === "RRULE") ev.rrule = Object.fromEntries(v.split(";").map(kv => kv.split("=")));
+    else if (name === "EXDATE") v.split(",").forEach(x => { const w = when(params, x.trim()); if (w) ev.exdates.add(w.date || w.dateTime); });
+    else if (name === "RECURRENCE-ID") ev.recurrenceId = true;
+  }
+  function endFor(ev, start) {
+    if (ev.end && !ev.rrule) return ev.end;
+    if (ev.duration) {
+      if (start.date) return { date: ymd(addDays(parseYMD(start.date), ev.duration.days || 1)) };
+      return { dateTime: new Date(addDays(new Date(start.dateTime), ev.duration.days).getTime() + ev.duration.ms).toISOString() };
+    }
+    if (ev.end) {   // repeating: keep the first occurrence's length
+      const len = (ev.end.date ? parseYMD(ev.end.date) : new Date(ev.end.dateTime)) - (ev.start.date ? parseYMD(ev.start.date) : new Date(ev.start.dateTime));
+      return start.date ? { date: ymd(new Date(parseYMD(start.date).getTime() + len)) } : { dateTime: new Date(new Date(start.dateTime).getTime() + len).toISOString() };
+    }
+    return start.date ? { date: ymd(addDays(parseYMD(start.date), 1)) } : start;
+  }
+  function push(ev, start, seriesId) {
+    if (ev.exdates.has(start.date || start.dateTime)) return;
+    const id = ev.uid ? b32(ev.uid) : "ics" + out.length;
+    out.push({ id: seriesId ? id + "_" + (start.date || start.dateTime).replace(/[-:]/g, "").replace(/\.\d+/, "") : id,
+      recurringEventId: seriesId ? id : undefined, status: ev.status === "cancelled" ? "cancelled" : "confirmed",
+      summary: ev.summary || "", location: ev.location || "", description: ev.description || "", sourceUrl: ev.url || "",
+      start, end: endFor(ev, start) });
+  }
+  function expand(ev) {
+    if (!ev.rrule || ev.recurrenceId) return push(ev, ev.start);
+    const r = ev.rrule, freq = (r.FREQ || "").toUpperCase(), step = Math.max(1, +r.INTERVAL || 1);
+    const first = ev.start.date ? parseYMD(ev.start.date) : new Date(ev.start.dateTime);
+    const until = r.UNTIL ? (u => u.date ? parseYMD(u.date) : new Date(u.dateTime))(when("", r.UNTIL)) : addDays(new Date(), 400);
+    const max = Math.min(+r.COUNT || 1000, 1000);
+    const days = r.BYDAY ? r.BYDAY.split(",").map(d => ["SU","MO","TU","WE","TH","FR","SA"].indexOf(d.slice(-2))) : null;
+    const at = d => ev.start.date ? { date: ymd(d) } : { dateTime: d.toISOString() };
+    let n = 0;
+    const emit = d => { if (d >= first && d <= until && n < max) { push(ev, at(d), true); n++; } };
+    for (let k = 0; n < max && k < 2000; k += step) {
+      let base;
+      if (freq === "DAILY") base = addDays(first, k);
+      else if (freq === "WEEKLY") base = addDays(first, 7 * k);
+      else if (freq === "MONTHLY") { base = new Date(first); base.setMonth(first.getMonth() + k); if (base.getDate() !== first.getDate()) continue; }
+      else if (freq === "YEARLY") { base = new Date(first); base.setFullYear(first.getFullYear() + k); }
+      else { push(ev, ev.start); return; }
+      if (base > until) break;
+      if (freq === "WEEKLY" && days) {
+        const wk = addDays(base, -base.getDay());   // that week's Sunday, same clock time
+        days.slice().sort((a, b) => a - b).forEach(dw => emit(addDays(wk, dw)));
+      } else emit(base);
+    }
+  }
+  return out;
+}
+
 
 function monthKey(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; }
 function loadMonth(key) {
@@ -1370,7 +1515,7 @@ function loadMonth(key) {
   const start = new Date(y, m - 1, 1), end = new Date(y, m, 1);
   const p = (async () => {
     const results = await Promise.allSettled(state.calendars.map(c =>
-      (MODE === "claude" ? mcpEvents(c.id, start, end) : googleEvents(c.id, start, end)).then(list => ({ c, list }))));
+      (MODE === "claude" ? mcpEvents(c.id, start, end) : c.relay ? relayEvents(c, start, end) : googleEvents(c.id, start, end)).then(list => ({ c, list }))));
     const evs = [], failed = [];
     results.forEach((r, i) => {
       if (r.status === "fulfilled") r.value.list.forEach(raw => { const e = normalize(raw, r.value.c); if (e) evs.push(e); });
@@ -1407,7 +1552,7 @@ const colorOf = e => CAT_COLORS[e.cal.category] || CAT_COLORS.Other;
    ===================================================================== */
 let booted = false;
 async function boot() {
-  state.months.clear();
+  state.months.clear(); icsCache = new Map();
   try {
     if (MODE === "claude") {
       if (!mcp) {
@@ -2751,6 +2896,8 @@ function openEvent(key) {
     ${e.location ? `<div><span>📍</span><span><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.location)}" target="_blank" rel="noopener">${esc(e.location)}</a></span></div>` : ""}</div>
     ${e.description ? `<div class="desc">${linkify(e.description)}</div>` : ""}
     ${e.link ? `<div class="row" style="margin-top:14px"><a class="btn sm" href="${esc(withAuthUser(e.link))}" target="_blank" rel="noopener">${e.cal.category === "Family Events" ? "✏️ Edit or delete in Google Calendar ↗" : "📆 Open in Google Calendar ↗"}</a></div>` : ""}
+    ${(() => { const cl = (CONFIG.categoryLinks || {})[e.cal.category], u = e.sourceUrl || (cl && cl.url);
+      return u ? `<div class="row" style="margin-top:10px"><a class="btn ghost sm" href="${esc(u)}" target="_blank" rel="noopener">${esc(e.sourceUrl ? "🔗 Open event page ↗" : cl.label)}</a></div>` : ""; })()}
     ${hidRow}
     `;
   $("#modalBg").classList.add("open"); m.querySelector(".close").focus();
