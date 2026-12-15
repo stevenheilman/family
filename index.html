@@ -1444,7 +1444,12 @@ setInterval(() => { if (!document.hidden) reloadEmbeds(); }, 10 * 60e3);
 let hiddenAt = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
-  if (hiddenAt && Date.now() - hiddenAt > 60e3) { jumpToTodayIfNewDay(); reloadEmbeds(); refresh(); }
+  jumpToTodayIfNewDay();
+  // Leaving the app and coming back always puts WAG back on this week.
+  const thisWeek = startOfWeek(new Date()), moved = weekStart.getTime() !== thisWeek.getTime();
+  weekStart = thisWeek;
+  if (hiddenAt && Date.now() - hiddenAt > 60e3) { reloadEmbeds(); refresh(); }
+  else if (moved && current() === "week") renderWeek().then(setSync);
 });
 // The home-screen app can sit in the background for days. When it comes back on
 // a new day, move the week and month views to today instead of where they were left.
