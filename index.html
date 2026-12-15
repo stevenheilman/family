@@ -837,6 +837,11 @@ const CONFIG = {
   /* Friendly names + filter categories for the calendars already on the
      Google account. Calendars not listed here still appear, named by
      their own Google title, so new subscriptions show up automatically. */
+  /* Shown as a button on events from these calendar categories. */
+  categoryLinks: {
+    "Scouts": { label: "⚜️ Open on the Troop 271 website ↗", url: "https://www.troopwebhost.org/Troop271CedarPark/" }
+  },
+
   calendars: {
     "family08473414461836549106@group.calendar.google.com": { label: "Family", category: "Family Events" },
     "en.usa#holiday@group.v.calendar.google.com":          { label: "US Holidays", category: "Holidays" },
@@ -2758,6 +2763,8 @@ function openEvent(key) {
     ${e.location ? `<div><span>📍</span><span><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.location)}" target="_blank" rel="noopener">${esc(e.location)}</a></span></div>` : ""}</div>
     ${e.description ? `<div class="desc">${linkify(e.description)}</div>` : ""}
     ${e.link ? `<div class="row" style="margin-top:14px"><a class="btn sm" href="${esc(withAuthUser(e.link))}" target="_blank" rel="noopener">${e.cal.category === "Family Events" ? "✏️ Edit or delete in Google Calendar ↗" : "📆 Open in Google Calendar ↗"}</a></div>` : ""}
+    ${(() => { const cl = (CONFIG.categoryLinks || {})[e.cal.category];
+      return cl ? `<div class="row" style="margin-top:10px"><a class="btn ghost sm" href="${esc(cl.url)}" target="_blank" rel="noopener">${esc(cl.label)}</a></div>` : ""; })()}
     ${hidRow}
     `;
   $("#modalBg").classList.add("open"); m.querySelector(".close").focus();
