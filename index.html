@@ -1544,7 +1544,8 @@ async function renderHome() {
 
 /* ---------- Family birthdays ----------
    Any event on the Family calendar whose notes contain "#birthday" (or whose title starts with 🎂)
-   is a birthday. "Born <Month> <day>, <year>" in the notes lets the list show the age they're turning. */
+   is a birthday. "Born <Month> <day>, <year>" in the notes shows the age they're turning (25 and under)
+   or their birthdate (over 25). */
 let bdayCache = null;
 async function renderBirthdays() {
   const el = $("#birthdays"), calId = familyCalId();
@@ -1559,8 +1560,9 @@ async function renderBirthdays() {
       .map(r => {
         const name = (r.summary || "").replace(/^🎂\s*/, "").replace(/['’]s birthday$/i, "").trim();
         const born = /born\b.*?\b(\d{4})\b/i.exec(r.description || "");
+        const bornText = (/born\s+([^\n#]*?\d{4})/i.exec(r.description || "") || [])[1] || "";
         const when = parseYMD(r.start.date);
-        return { id: r.recurringEventId || r.id, key: calId + "|" + r.id, start: when, name, age: born ? when.getFullYear() - +born[1] : null };
+        return { id: r.recurringEventId || r.id, key: calId + "|" + r.id, start: when, name, age: born ? when.getFullYear() - +born[1] : null, bornText };
       })
       .filter(b => !seen.has(b.id) && seen.add(b.id));
     bdayCache = { day: +today, list };
@@ -1571,7 +1573,7 @@ async function renderBirthdays() {
     const days = dayDiff(today, b.start);
     const when = days === 0 ? "Today! 🎉" : days === 1 ? "Tomorrow" : `In ${days} days`;
     return `<div class="highlight" style="--c:var(--accent)"><span class="em">🎂</span>
-      <span><b>${esc(b.name)}${b.age ? ` · ${days === 0 ? "turns" : "turning"} ${b.age}` : ""}</b><span class="small muted" style="display:block">${when} · ${fmt(b.start, { weekday: "short", month: "long", day: "numeric" })}</span></span></div>`;
+      <span><b>${esc(b.name)}${b.age && b.age <= 25 ? ` · ${days === 0 ? "turns" : "turning"} ${b.age}` : ""}</b><span class="small muted" style="display:block">${when} · ${b.age > 25 && b.bornText ? "Born " + esc(b.bornText) : fmt(b.start, { weekday: "short", month: "long", day: "numeric" })}</span></span></div>`;
   }).join("")}</div>`;
 }
 
