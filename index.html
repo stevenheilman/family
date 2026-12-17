@@ -664,6 +664,10 @@ footer{padding:24px 0 40px;color:var(--muted);font-size:.84rem;text-align:center
         <h2>✨ Something to look forward to</h2>
         <div id="lookForward"><span class="spinner"></span></div>
       </div>
+      <div class="card">
+        <h2>🎂 Family birthdays</h2>
+        <div id="birthdays"><span class="spinner"></span></div>
+      </div>
     </div>
   </section>
 
@@ -1506,7 +1510,7 @@ function setSync() { ["#syncHome", "#syncWeek", "#syncCal"].forEach(s => { const
 /* ---------- Home ---------- */
 async function renderHome() {
   const blk = statusBlock();
-  if (blk) { $("#todayList").innerHTML = blk; $("#weekUpcoming").innerHTML = ""; $("#weekSummary").textContent = ""; $("#lookForward").innerHTML = `<p class="empty">Highlights appear once the calendar is connected.</p>`; return; }
+  if (blk) { $("#birthdays").innerHTML = ""; $("#todayList").innerHTML = blk; $("#weekUpcoming").innerHTML = ""; $("#weekSummary").textContent = ""; $("#lookForward").innerHTML = `<p class="empty">Highlights appear once the calendar is connected.</p>`; return; }
   const today = startOfDay(new Date()), end = addDays(today, 8);
   const evs = remember(await eventsBetween(today, end));
   const now = new Date();
@@ -1535,6 +1539,40 @@ async function renderHome() {
       return `<button class="highlight" style="--c:${colorOf(e)}" data-ev="${esc(e.key)}|${e.start.getTime()}"><span class="em">${CAT_EMOJI[e.cal.category] || "⭐"}</span>
         <span><b>${esc(e.title)}</b><span class="small muted">${days === 1 ? "Tomorrow" : "In " + days + " days"} · ${fmt(e.start, { weekday: "long" })}</span></span></button>`;
     }).join("")}</div>` : `<p class="empty">No special events on the calendar this week. A good week to plan something fun!</p>`;
+  renderBirthdays().catch(() => { $("#birthdays").innerHTML = `<p class="empty">Birthdays couldn't load right now.</p>`; });
+}
+
+/* ---------- Family birthdays ----------
+   Any event on the Family calendar whose notes contain "#birthday" (or whose title starts with 🎂)
+   is a birthday. "Born <Month> <day>, <year>" in the notes lets the list show the age they're turning. */
+let bdayCache = null;
+async function renderBirthdays() {
+  const el = $("#birthdays"), calId = familyCalId();
+  if (MODE !== "google" || !calId || !state.calendars.some(c => c.id === calId)) { el.innerHTML = `<p class="empty">Birthdays come from the Family calendar.</p>`; return; }
+  const today = startOfDay(new Date());
+  if (!bdayCache || bdayCache.day !== +today) {
+    const p = await gapi(`calendars/${encodeURIComponent(calId)}/events`, {
+      timeMin: today.toISOString(), timeMax: addDays(today, 366).toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: 500, q: "birthday" });
+    const seen = new Set();
+    const list = (p.items || []).filter(r => r.start && r.start.date && r.status !== "cancelled" &&
+        (/#birthday/i.test(r.description || "") || /^🎂/.test(r.summary || "")))
+      .map(r => {
+        const name = (r.summary || "").replace(/^🎂\s*/, "").replace(/['’]s birthday$/i, "").trim();
+        const born = /born\b.*?\b(\d{4})\b/i.exec(r.description || "");
+        const when = parseYMD(r.start.date);
+        return { id: r.recurringEventId || r.id, key: calId + "|" + r.id, start: when, name, age: born ? when.getFullYear() - +born[1] : null };
+      })
+      .filter(b => !seen.has(b.id) && seen.add(b.id));
+    bdayCache = { day: +today, list };
+  }
+  const list = bdayCache.list;
+  if (!list.length) { el.innerHTML = `<p class="empty">No birthdays yet. Add one to the Family calendar with 🎂 at the start of its name.</p>`; return; }
+  el.innerHTML = `<div class="ev-list">${list.map(b => {
+    const days = dayDiff(today, b.start);
+    const when = days === 0 ? "Today! 🎉" : days === 1 ? "Tomorrow" : `In ${days} days`;
+    return `<div class="highlight" style="--c:var(--accent)"><span class="em">🎂</span>
+      <span><b>${esc(b.name)}${b.age ? ` · ${days === 0 ? "turns" : "turning"} ${b.age}` : ""}</b><span class="small muted" style="display:block">${when} · ${fmt(b.start, { weekday: "short", month: "long", day: "numeric" })}</span></span></div>`;
+  }).join("")}</div>`;
 }
 
 /* ---------- Week ---------- */
